@@ -1,80 +1,68 @@
-import { useEffect, useState } from 'react'
+import { Button, Dropdown } from 'antd'
+import { Monitor, Moon, Sun } from 'lucide-react'
+import type { ThemeMode } from '#/hooks/use-theme-mode'
+import { useTheme } from '../integrations/theme-provider'
 
-type ThemeMode = 'light' | 'dark' | 'auto'
+const THEME_OPTIONS = [
+  {
+    key: 'light',
+    label: 'Light',
+    icon: <Sun size={14} />,
+  },
+  {
+    key: 'dark',
+    label: 'Dark',
+    icon: <Moon size={14} />,
+  },
+  {
+    key: 'auto',
+    label: 'System',
+    icon: <Monitor size={14} />,
+  },
+]
 
-function getInitialMode(): ThemeMode {
-  if (typeof window === 'undefined') {
-    return 'auto'
-  }
-
-  const stored = window.localStorage.getItem('theme')
-  if (stored === 'light' || stored === 'dark' || stored === 'auto') {
-    return stored
-  }
-
-  return 'auto'
-}
-
-function applyThemeMode(mode: ThemeMode) {
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-  const resolved = mode === 'auto' ? (prefersDark ? 'dark' : 'light') : mode
-
-  document.documentElement.classList.remove('light', 'dark')
-  document.documentElement.classList.add(resolved)
-
-  if (mode === 'auto') {
-    document.documentElement.removeAttribute('data-theme')
-  } else {
-    document.documentElement.setAttribute('data-theme', mode)
-  }
-
-  document.documentElement.style.colorScheme = resolved
+const ICON_MAP: Record<ThemeMode, React.ReactNode> = {
+  light: <Sun size={16} />,
+  dark: <Moon size={16} />,
+  auto: <Monitor size={16} />,
 }
 
 export default function ThemeToggle() {
-  const [mode, setMode] = useState<ThemeMode>('auto')
+  const { mode, setThemeMode } = useTheme()
 
-  useEffect(() => {
-    const initialMode = getInitialMode()
-    setMode(initialMode)
-    applyThemeMode(initialMode)
-  }, [])
-
-  useEffect(() => {
-    if (mode !== 'auto') {
-      return
-    }
-
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => applyThemeMode('auto')
-
-    media.addEventListener('change', onChange)
-    return () => {
-      media.removeEventListener('change', onChange)
-    }
-  }, [mode])
-
-  function toggleMode() {
-    const nextMode: ThemeMode = mode === 'light' ? 'dark' : mode === 'dark' ? 'auto' : 'light'
-    setMode(nextMode)
-    applyThemeMode(nextMode)
-    window.localStorage.setItem('theme', nextMode)
-  }
-
-  const label =
-    mode === 'auto'
-      ? 'Theme mode: auto (system). Click to switch to light mode.'
-      : `Theme mode: ${mode}. Click to switch mode.`
+  const menuItems = THEME_OPTIONS.map((opt) => ({
+    ...opt,
+    onClick: () => setThemeMode(opt.key as ThemeMode),
+    style: {
+      fontWeight: mode === opt.key ? 600 : 400,
+      color: mode === opt.key ? '#6366f1' : undefined,
+    },
+  }))
 
   return (
-    <button
-      type="button"
-      onClick={toggleMode}
-      aria-label={label}
-      title={label}
-      className="rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1.5 text-sm font-semibold text-[var(--sea-ink)] shadow-[0_8px_22px_rgba(30,90,72,0.08)] transition hover:-translate-y-0.5"
+    <Dropdown
+      menu={{ items: menuItems, selectedKeys: [mode] }}
+      trigger={['click']}
+      placement="bottomRight"
     >
-      {mode === 'auto' ? 'Auto' : mode === 'dark' ? 'Dark' : 'Light'}
-    </button>
+      <Button
+        type="text"
+        aria-label={`Theme: ${mode}. Click to change.`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 34,
+          height: 34,
+          padding: 0,
+          borderRadius: 8,
+          color: 'var(--sea-ink)',
+          border: '1px solid var(--chip-line)',
+          backgroundColor: 'var(--chip-bg)',
+        }}
+      >
+        {ICON_MAP[mode]}
+      </Button>
+    </Dropdown>
   )
 }
