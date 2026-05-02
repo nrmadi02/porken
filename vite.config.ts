@@ -5,9 +5,13 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 
 import tailwindcss from '@tailwindcss/vite'
 import viteReact from '@vitejs/plugin-react'
+
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [devtools(), tailwindcss(), tanstackStart(), viteReact()],
+  optimizeDeps: {
+    include: ['@ant-design/icons', 'antd'],
+  },
 })
 
 export default config
