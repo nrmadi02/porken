@@ -53,6 +53,7 @@ function BetterAuthDemo() {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               void authClient.signOut()
             }}

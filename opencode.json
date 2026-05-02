@@ -1,7 +1,9 @@
 {
-  "mcpServers": {
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
     "antd": {
       "command": "antd",
+      "enabled": true,
       "args": ["mcp"]
     }
   }

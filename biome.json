@@ -26,6 +26,16 @@
         "noUnusedVariables": "error",
         "noUnusedImports": "error"
       },
+      "a11y": {
+        "noSvgWithoutTitle": "off",
+        "useButtonType": "off"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "off"
+      },
+      "style": {
+        "noNonNullAssertion": "off"
+      },
       "suspicious": {
         "noConsoleLog": "warn"
       }

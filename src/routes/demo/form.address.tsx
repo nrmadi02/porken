@@ -33,7 +33,7 @@ function AddressForm() {
         return errors
       },
     },
-    onSubmit: ({ value }) => {
+    onSubmit: () => {
       // Show success message
       alert('Form submitted successfully!')
     },

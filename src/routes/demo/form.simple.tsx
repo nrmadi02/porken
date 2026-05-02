@@ -21,7 +21,7 @@ function SimpleForm() {
     validators: {
       onBlur: schema,
     },
-    onSubmit: ({ value }) => {
+    onSubmit: () => {
       // Show success message
       alert('Form submitted successfully!')
     },
