@@ -9,6 +9,8 @@ dist-ssr
 .wrangler
 .output
 .vinxi
+.agents
+.omc
 __unconfig*
 todos.json
 drizzle

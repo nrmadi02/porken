@@ -36,14 +36,18 @@
     "@tanstack/router-plugin": "^1.132.0",
     "antd": "^6.3.7",
     "better-auth": "^1.5.3",
+    "dayjs": "^1.11.20",
     "dotenv-cli": "^11.0.0",
     "framer-motion": "^12.38.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.545.0",
     "nitro": "3.0.260429-beta",
     "pg": "^8.16.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.1.18",
+    "xlsx": "^0.18.5",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -66,7 +70,12 @@
     "vitest": "^4.1.5"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "lightningcss", "prisma", "@prisma/engines"],
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "lightningcss",
+      "prisma",
+      "@prisma/engines"
+    ],
     "overrides": {
       "cheerio": "1.0.0-rc.12"
     }
