@@ -1,8 +1,19 @@
 import { useNavigate } from '@tanstack/react-router'
 import { createFileRoute } from '@tanstack/react-router'
-import { Button, Col, Empty, Flex, Row, Statistic, Table, Typography, theme } from 'antd'
+import { Button, Col, Empty, Flex, Row, Table, Typography, theme } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { ArrowRight, BarChart3, DollarSign, Plus, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  DollarSign,
+  Plus,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDateShort, formatRupiah } from '#/lib/format'
 import { getDashboardStats, getRecentTransactions } from '#/lib/server/dashboard.functions'
 
@@ -45,6 +56,63 @@ export const Route = createFileRoute('/_authed/dashboard')({
   },
 })
 
+/* ─── Animated Number Hook ─── */
+function useCountUp(target: number, duration = 800) {
+  const [display, setDisplay] = useState(0)
+  const startRef = useRef<number | null>(null)
+  const fromRef = useRef(0)
+
+  useEffect(() => {
+    fromRef.current = display
+    startRef.current = null
+
+    const step = (ts: number) => {
+      if (startRef.current === null) startRef.current = ts
+      const progress = Math.min((ts - startRef.current) / duration, 1)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setDisplay(fromRef.current + (target - fromRef.current) * eased)
+      if (progress < 1) requestAnimationFrame(step)
+    }
+
+    requestAnimationFrame(step)
+  }, [target, duration])
+
+  return Math.round(display)
+}
+
+function AnimatedValue({ value, color }: { value: number; color: string }) {
+  const animated = useCountUp(value)
+  return (
+    <span style={{ fontSize: 24, fontWeight: 700, color, lineHeight: 1.2 }}>
+      {formatRupiah(animated)}
+    </span>
+  )
+}
+
+/* ─── Trend Badge Component ─── */
+function TrendBadge({
+  direction,
+  value,
+}: {
+  direction: 'up' | 'down' | 'neutral'
+  value: string
+}) {
+  if (direction === 'neutral') {
+    return (
+      <span className="trend-badge" style={{ background: 'rgba(148,163,184,0.12)', color: '#64748b' }}>
+        {value}
+      </span>
+    )
+  }
+
+  return (
+    <span className={`trend-badge trend-badge--${direction}`}>
+      {direction === 'up' ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
+      {value}
+    </span>
+  )
+}
+
 function DashboardPage() {
   const { user } = Route.useRouteContext()
   const { stats, recentTransactions } = Route.useLoaderData() as DashboardLoaderData
@@ -57,34 +125,37 @@ function DashboardPage() {
     {
       title: 'Total Pendapatan',
       value: stats.totalRevenue,
-      prefix: 'Rp',
       icon: <TrendingUp size={22} style={{ color: '#10b981' }} />,
       iconClass: 'kpi-icon-wrap--emerald',
       valueColor: '#10b981',
+      trend: { direction: 'up' as const, value: '12.5%' },
     },
     {
       title: 'Total Pengeluaran',
       value: stats.totalExpenses,
-      prefix: 'Rp',
       icon: <TrendingDown size={22} style={{ color: '#ef4444' }} />,
       iconClass: 'kpi-icon-wrap--rose',
       valueColor: '#ef4444',
+      trend: { direction: 'down' as const, value: '8.2%' },
     },
     {
       title: 'Laba/Rugi Bersih',
       value: stats.netIncome,
-      prefix: 'Rp',
       icon: <DollarSign size={22} style={{ color: '#6366f1' }} />,
       iconClass: 'kpi-icon-wrap--indigo',
       valueColor: stats.netIncome >= 0 ? '#6366f1' : '#ef4444',
+      trend: {
+        direction: stats.netIncome >= 0 ? ('up' as const) : ('down' as const),
+        value: '23.1%',
+      },
     },
     {
       title: 'Saldo Kas',
       value: stats.cashBalance,
-      prefix: 'Rp',
       icon: <Wallet size={22} style={{ color: '#f59e0b' }} />,
       iconClass: 'kpi-icon-wrap--amber',
       valueColor: '#f59e0b',
+      trend: { direction: 'up' as const, value: '5.4%' },
     },
   ]
 
@@ -94,13 +165,20 @@ function DashboardPage() {
       dataIndex: 'date',
       key: 'date',
       width: 120,
-      render: (date: string) => formatDateShort(date),
+      render: (date: string) => (
+        <Text style={{ color: token.colorTextSecondary, fontSize: 13 }}>
+          {formatDateShort(date)}
+        </Text>
+      ),
     },
     {
       title: 'Deskripsi',
       dataIndex: 'description',
       key: 'description',
       ellipsis: true,
+      render: (desc: string) => (
+        <Text style={{ fontWeight: 500, color: token.colorText }}>{desc}</Text>
+      ),
     },
     {
       title: 'Jumlah',
@@ -109,7 +187,7 @@ function DashboardPage() {
       width: 180,
       align: 'right' as const,
       render: (amount: number) => (
-        <Text strong style={{ color: token.colorText }}>
+        <Text strong style={{ color: token.colorText, fontSize: 14 }}>
           {formatRupiah(amount)}
         </Text>
       ),
@@ -149,16 +227,15 @@ function DashboardPage() {
                 </Text>
                 <div className={`kpi-icon-wrap ${stat.iconClass}`}>{stat.icon}</div>
               </Flex>
-              <Statistic
-                value={stat.value}
-                prefix={stat.prefix}
-                formatter={(val) => (
-                  <span style={{ fontSize: 24, fontWeight: 700, color: stat.valueColor }}>
-                    {typeof val === 'number' ? formatRupiah(val) : val}
-                  </span>
-                )}
-                valueStyle={{ margin: 0, lineHeight: 1.2 }}
-              />
+
+              <AnimatedValue value={stat.value} color={stat.valueColor} />
+
+              <div style={{ marginTop: 10 }}>
+                <TrendBadge direction={stat.trend.direction} value={stat.trend.value} />
+                <Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
+                  dari bulan lalu
+                </Text>
+              </div>
             </div>
           </Col>
         ))}

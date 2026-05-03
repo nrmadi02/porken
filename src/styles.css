@@ -784,6 +784,11 @@ a {
   -webkit-backdrop-filter: blur(20px);
 }
 
+/* ─── Dashboard User Card Hover ─── */
+.dashboard-user-card:hover {
+  background: rgba(99, 102, 241, 0.08) !important;
+}
+
 /* ─── Mobile Fixes ─── */
 @media (max-width: 640px) {
   .landing-section {
