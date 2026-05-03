@@ -11,11 +11,15 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
   LayoutDashboard,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  PiggyBank,
   Scale,
+  Settings,
   TrendingUp,
   User,
   Users,
@@ -27,7 +31,7 @@ import { useTheme } from '#/integrations/theme-provider'
 import { authClient } from '#/lib/auth-client'
 import { getCurrentUser } from '#/lib/auth-guard'
 
-const { Header, Sider, Content } = Layout
+const { Sider, Content } = Layout
 const { Text } = Typography
 
 export const Route = createFileRoute('/_authed')({
@@ -55,6 +59,7 @@ function AuthedLayout() {
   const { message } = AntdApp.useApp()
   const { user } = Route.useRouteContext()
 
+  const isDark = resolved === 'dark'
   const currentPath = routerState.location.pathname
 
   const menuItems = useMemo(
@@ -144,6 +149,11 @@ function AuthedLayout() {
       label: 'Profil',
     },
     {
+      key: 'settings',
+      icon: <Settings size={14} />,
+      label: 'Pengaturan',
+    },
+    {
       type: 'divider' as const,
     },
     {
@@ -174,13 +184,14 @@ function AuthedLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
+      {/* ─── Glassmorphism Sidebar ─── */}
       <Sider
+        trigger={null}
         collapsible
         collapsed={collapsed}
-        onCollapse={setCollapsed}
-        trigger={null}
-        width={240}
+        width={256}
         collapsedWidth={72}
+        className="dashboard-sidebar-glass"
         style={{
           overflow: 'auto',
           height: '100vh',
@@ -189,30 +200,50 @@ function AuthedLayout() {
           top: 0,
           bottom: 0,
           zIndex: 100,
-          background: resolved === 'dark' ? '#0f172a' : '#1e293b',
-          borderInlineEnd: '1px solid rgba(255,255,255,0.08)',
+          background: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.88)',
+          borderRight: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(0,0,0,0.06)',
+          boxShadow: isDark ? '4px 0 32px rgba(0,0,0,0.35)' : '4px 0 32px rgba(0,0,0,0.06)',
         }}
       >
+        {/* Logo */}
         <div
           style={{
             height: 64,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            paddingInline: 16,
-            borderBottom: '1px solid rgba(255,255,255,0.08)',
+            gap: 12,
+            paddingInline: collapsed ? 0 : 20,
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            borderBottom: isDark
+              ? '1px solid rgba(255,255,255,0.06)'
+              : '1px solid rgba(0,0,0,0.06)',
           }}
         >
-          <span style={{ fontSize: 22, lineHeight: 1 }}>💰</span>
+          <div
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'linear-gradient(135deg, #6366f1 0%, #818cf8 100%)',
+              boxShadow: '0 4px 12px rgba(99,102,241,0.3)',
+              flexShrink: 0,
+            }}
+          >
+            <PiggyBank size={20} color="#fff" />
+          </div>
           {!collapsed && (
             <Text
               strong
               style={{
-                color: '#f1f5f9',
                 fontSize: 18,
                 letterSpacing: '-0.02em',
                 whiteSpace: 'nowrap',
+                background: 'linear-gradient(135deg, #6366f1, #818cf8)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
               }}
             >
               Porken
@@ -220,29 +251,142 @@ function AuthedLayout() {
           )}
         </div>
 
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={selectedKeys}
-          defaultOpenKeys={openKeys}
-          items={menuItems}
-          onClick={handleMenuClick}
+        {/* Menu */}
+        <div style={{ padding: '12px 10px' }}>
+          <Menu
+            mode="inline"
+            selectedKeys={selectedKeys}
+            defaultOpenKeys={openKeys}
+            items={menuItems}
+            onClick={handleMenuClick}
+            inlineIndent={12}
+            style={{
+              border: 'none',
+              background: 'transparent',
+            }}
+            className="dashboard-menu"
+          />
+        </div>
+
+        {/* Bottom: Collapse + User */}
+        <div
           style={{
-            borderInlineEnd: 'none',
-            background: 'transparent',
-            marginTop: 8,
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            padding: '8px 12px 12px',
+            borderTop: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(0,0,0,0.06)',
           }}
-        />
+        >
+          <Button
+            type="text"
+            onClick={() => setCollapsed((prev) => !prev)}
+            icon={collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 8,
+              color: isDark ? '#64748b' : '#94a3b8',
+              height: 32,
+            }}
+          />
+
+          {collapsed ? (
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <Dropdown
+                menu={{ items: userMenuItems, onClick: handleUserMenuClick }}
+                trigger={['click']}
+                placement="topRight"
+              >
+                <Avatar
+                  size={36}
+                  src={user.image}
+                  style={{
+                    backgroundColor: token.colorPrimary,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  {user.name?.charAt(0)?.toUpperCase() ?? 'U'}
+                </Avatar>
+              </Dropdown>
+            </div>
+          ) : (
+            <Dropdown
+              menu={{ items: userMenuItems, onClick: handleUserMenuClick }}
+              trigger={['click']}
+              placement="topRight"
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  cursor: 'pointer',
+                  transition: 'all 200ms ease',
+                  background: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
+                }}
+                className="dashboard-user-card"
+              >
+                <Avatar
+                  size={36}
+                  src={user.image}
+                  style={{
+                    backgroundColor: token.colorPrimary,
+                    flexShrink: 0,
+                  }}
+                >
+                  {user.name?.charAt(0)?.toUpperCase() ?? 'U'}
+                </Avatar>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    strong
+                    style={{
+                      fontSize: 13,
+                      display: 'block',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      color: isDark ? '#f1f5f9' : '#1e293b',
+                    }}
+                  >
+                    {user.name || 'User'}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      display: 'block',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      color: isDark ? '#64748b' : '#94a3b8',
+                    }}
+                  >
+                    {user.email}
+                  </Text>
+                </div>
+              </div>
+            </Dropdown>
+          )}
+        </div>
       </Sider>
 
+      {/* ─── Main Layout ─── */}
       <Layout
         style={{
-          marginInlineStart: collapsed ? 72 : 240,
-          transition: 'margin-inline-start 200ms ease',
+          marginInlineStart: collapsed ? 72 : 256,
+          transition: 'margin-inline-start 300ms cubic-bezier(0.16, 1, 0.3, 1)',
           minHeight: '100vh',
         }}
       >
-        <Header
+        {/* ─── Glass Header ─── */}
+        <Layout.Header
+          className="dashboard-header-glass"
           style={{
             position: 'sticky',
             top: 0,
@@ -252,9 +396,10 @@ function AuthedLayout() {
             justifyContent: 'space-between',
             paddingInline: 24,
             height: 64,
-            background: token.colorBgContainer,
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
-            boxShadow: token.boxShadow,
+            background: isDark ? 'rgba(15, 23, 42, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+            borderBottom: isDark
+              ? '1px solid rgba(255,255,255,0.06)'
+              : '1px solid rgba(0,0,0,0.06)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -277,36 +422,23 @@ function AuthedLayout() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <ThemeToggle />
-            <Dropdown
-              menu={{ items: userMenuItems, onClick: handleUserMenuClick }}
-              trigger={['click']}
-              placement="bottomRight"
-            >
-              <Button
-                type="text"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  height: 40,
-                  paddingInline: 8,
-                  borderRadius: 8,
-                }}
+            {collapsed && (
+              <Dropdown
+                menu={{ items: userMenuItems, onClick: handleUserMenuClick }}
+                trigger={['click']}
+                placement="bottomRight"
               >
                 <Avatar
-                  size={30}
+                  size={36}
                   src={user.image}
-                  style={{ backgroundColor: token.colorPrimary, flexShrink: 0 }}
+                  style={{ backgroundColor: token.colorPrimary, cursor: 'pointer' }}
                 >
                   {user.name?.charAt(0)?.toUpperCase() ?? 'U'}
                 </Avatar>
-                <Text style={{ maxWidth: 120 }} ellipsis>
-                  {user.name}
-                </Text>
-              </Button>
-            </Dropdown>
+              </Dropdown>
+            )}
           </div>
-        </Header>
+        </Layout.Header>
 
         <Content style={{ padding: 24 }}>
           <Outlet />
