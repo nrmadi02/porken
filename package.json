@@ -6,8 +6,8 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "dotenv -e .env.local -- sh -c \"NODE_OPTIONS='--import ./instrument.server.mjs' vite dev --port 3000\"",
-    "build": "vite build && mkdir -p dist/server && cp instrument.server.mjs dist/server/",
+    "dev": "dotenv -e .env.local -- vite dev --port 3000",
+    "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "db:generate": "dotenv -e .env.local -- npx prisma generate",
@@ -15,16 +15,15 @@
     "db:push": "dotenv -e .env.local -- npx prisma db push",
     "db:pull": "dotenv -e .env.local -- npx prisma db pull",
     "db:studio": "dotenv -e .env.local -- npx prisma studio",
-    "start": "node --import ./dist/server/instrument.server.mjs ./dist/server/server.js",
+    "db:seed": "dotenv -e .env.local -- tsx prisma/seed.ts",
+    "start": "dotenv -e .env.local -- node .output/server/index.mjs",
     "lint": "biome check .",
     "lint:fix": "biome check . --write",
     "format": "biome format . --write"
   },
   "dependencies": {
-    "@ant-design/icons": "^6.2.2",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
-    "@sentry/tanstackstart-react": "^10.42.0",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "latest",
     "@tanstack/react-form": "latest",
@@ -40,6 +39,7 @@
     "dotenv-cli": "^11.0.0",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.545.0",
+    "nitro": "3.0.260429-beta",
     "pg": "^8.16.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
