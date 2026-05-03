@@ -14,16 +14,20 @@ datasource db {
 // ─── Better Auth Core Tables ───
 
 model User {
-  id            String    @id
+  id            String   @id
   name          String?
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String   @unique
+  emailVerified Boolean  @default(false)
   image         String?
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-  sessions    Session[]
-  accounts    Account[]
+  sessions       Session[]
+  accounts       Account[]
+  ledgerAccounts LedgerAccount[]
+  transactions   Transaction[]
+  contacts       Contact[]
+  categories     Category[]
 
   @@map("user")
 }
@@ -82,4 +86,109 @@ model Todo {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("todos")
+}
+
+// ─── Accounting Enums ───
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum ContactType {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+// ─── Accounting Models ───
+
+model LedgerAccount {
+  id          String          @id @default(cuid())
+  code        String
+  name        String
+  type        AccountType
+  description String?
+  parentId    String?         @map("parent_id")
+  parent      LedgerAccount?  @relation("AccountHierarchy", fields: [parentId], references: [id])
+  children    LedgerAccount[] @relation("AccountHierarchy")
+  isActive    Boolean         @default(true) @map("is_active")
+  isSystem    Boolean         @default(false) @map("is_system")
+  userId      String          @map("user_id")
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  lines TransactionLine[]
+
+  @@unique([userId, code])
+  @@map("ledger_accounts")
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  date        DateTime
+  description String
+  referenceNo String?  @map("reference_no")
+  notes       String?
+  contactId   String?  @map("contact_id")
+  contact     Contact? @relation(fields: [contactId], references: [id])
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  lines TransactionLine[]
+
+  @@map("transactions")
+}
+
+model TransactionLine {
+  id            String  @id @default(cuid())
+  transactionId String  @map("transaction_id")
+  accountId     String  @map("account_id")
+  debit         Decimal @default(0) @db.Decimal(18, 2)
+  credit        Decimal @default(0) @db.Decimal(18, 2)
+  description   String?
+
+  transaction Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  account     LedgerAccount @relation(fields: [accountId], references: [id])
+
+  @@map("transaction_lines")
+}
+
+model Contact {
+  id        String      @id @default(cuid())
+  name      String
+  type      ContactType
+  email     String?
+  phone     String?
+  address   String?
+  notes     String?
+  userId    String      @map("user_id")
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  transactions Transaction[]
+
+  @@map("contacts")
+}
+
+model Category {
+  id               String   @id @default(cuid())
+  name             String
+  type             String // "income" or "expense"
+  icon             String?
+  color            String?
+  defaultAccountId String?  @map("default_account_id")
+  userId           String   @map("user_id")
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("categories")
 }
