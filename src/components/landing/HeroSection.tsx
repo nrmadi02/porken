@@ -1,9 +1,9 @@
 import { Button, Col, Flex, Grid, Row, Statistic, Tag, Typography } from 'antd'
+import { Link } from '@tanstack/react-router'
 import { motion } from 'framer-motion'
 import {
   ArrowRight,
   Banknote,
-  PlayCircle,
   ShieldCheck,
   ShoppingCart,
   Sparkles,
@@ -145,42 +145,29 @@ export default function HeroSection() {
             </Text>
 
             <Flex wrap="wrap" justify="center" gap={12}>
-              <Button
-                type="primary"
-                size="large"
-                icon={<ArrowRight size={16} />}
-                iconPosition="end"
-                className="glow-btn"
-                style={{
-                  height: 48,
-                  borderRadius: 12,
-                  fontWeight: 600,
-                  paddingInline: 24,
-                }}
-              >
-                Coba Gratis 14 Hari
-              </Button>
-              <Button
-                size="large"
-                icon={<PlayCircle size={16} />}
-                style={{
-                  height: 48,
-                  borderRadius: 12,
-                  fontWeight: 600,
-                  borderColor: 'var(--chip-line)',
-                  background: 'var(--chip-bg)',
-                  backdropFilter: 'blur(8px)',
-                }}
-              >
-                Lihat Demo
-              </Button>
+              <Link to="/dashboard">
+                <Button
+                  type="primary"
+                  size="large"
+                  icon={<ArrowRight size={16} />}
+                  iconPosition="end"
+                  className="glow-btn"
+                  style={{
+                    height: 48,
+                    borderRadius: 12,
+                    fontWeight: 600,
+                    paddingInline: 24,
+                  }}
+                >
+                  Masuk ke Dashboard
+                </Button>
+              </Link>
             </Flex>
 
             <Flex wrap="wrap" justify="center" gap={10} style={{ marginTop: 28 }}>
               {[
-                { text: '500+ bisnis aktif', icon: <ShieldCheck size={13} /> },
-                { text: '4.9/5 rating', icon: <Sparkles size={13} /> },
-                { text: 'Setup 5 menit', icon: <Sparkles size={13} /> },
+                { text: 'Internal System', icon: <ShieldCheck size={13} /> },
+                { text: 'Real-time Data', icon: <Sparkles size={13} /> },
               ].map((t) => (
                 <span key={t.text} className="landing-trust-badge">
                   {t.icon} {t.text}

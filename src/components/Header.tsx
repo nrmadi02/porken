@@ -9,7 +9,6 @@ const { useBreakpoint } = Grid
 
 const NAV_ITEMS = [
   { key: 'features', label: 'Fitur', href: '/#features' },
-  { key: 'pricing', label: 'Harga', href: '/#pricing' },
   { key: 'how-it-works', label: 'Cara Kerja', href: '/#how-it-works' },
   { key: 'tech-stack', label: 'Teknologi', href: '/#tech-stack' },
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -113,9 +112,11 @@ export default function Header() {
           {!isMobile && <BetterAuthHeader />}
           <ThemeToggle />
           {!isMobile && (
-            <Button type="primary" icon={<ArrowRight size={14} />} iconPosition="end" size="middle">
-              Coba Gratis
-            </Button>
+            <Link to="/dashboard">
+              <Button type="primary" icon={<ArrowRight size={14} />} iconPosition="end" size="middle">
+                Dashboard
+              </Button>
+            </Link>
           )}
           {isMobile && (
             <Button
@@ -194,17 +195,18 @@ export default function Header() {
             <BetterAuthHeader />
           </div>
 
-          <Button
-            type="primary"
-            icon={<ArrowRight size={14} />}
-            iconPosition="end"
-            size="large"
-            block
-            style={{ marginTop: 12 }}
-            onClick={() => setDrawerOpen(false)}
-          >
-            Coba Gratis
-          </Button>
+          <Link to="/dashboard" onClick={() => setDrawerOpen(false)}>
+            <Button
+              type="primary"
+              icon={<ArrowRight size={14} />}
+              iconPosition="end"
+              size="large"
+              block
+              style={{ marginTop: 12 }}
+            >
+              Dashboard
+            </Button>
+          </Link>
         </Flex>
       </Drawer>
     </header>

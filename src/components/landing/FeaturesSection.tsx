@@ -75,7 +75,7 @@ export default function FeaturesSection() {
                 letterSpacing: '-0.01em',
               }}
             >
-              Semua yang Bisnis Anda Butuhkan
+              Fitur Sistem Keuangan
             </Title>
             <div className="section-divider" style={{ marginBottom: 16 }} />
             <Paragraph
@@ -87,7 +87,7 @@ export default function FeaturesSection() {
                 lineHeight: 1.65,
               }}
             >
-              Dari pencatatan hingga laporan final — semua otomatis dan akurat.
+              Dari pencatatan transaksi hingga generate laporan — semua otomatis.
             </Paragraph>
           </motion.div>
 

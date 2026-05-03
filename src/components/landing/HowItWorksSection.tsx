@@ -73,7 +73,7 @@ export default function HowItWorksSection() {
                 lineHeight: 1.65,
               }}
             >
-              Tanpa setup rumit. Tanpa keahlian akuntansi. Cukup 3 langkah sederhana.
+              Proses pencatatan transaksi hingga generate laporan keuangan.
             </Paragraph>
           </motion.div>
 
