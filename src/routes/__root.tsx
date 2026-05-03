@@ -1,7 +1,7 @@
 import { App as AntdApp, ConfigProvider } from 'antd'
 import 'antd/dist/reset.css'
 import { TanStackDevtools } from '@tanstack/react-devtools'
-import { HeadContent, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
+import { HeadContent, Link, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import Footer from '../components/Footer'
 import Header from '../components/Header'
@@ -12,6 +12,8 @@ import { ThemeProvider, useTheme } from '../integrations/theme-provider'
 import appCss from '../styles.css?url'
 
 import type { QueryClient } from '@tanstack/react-query'
+import { Button, Typography } from 'antd'
+import { ArrowLeft } from 'lucide-react'
 
 interface MyRouterContext {
   queryClient: QueryClient
@@ -44,8 +46,36 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
     ],
   }),
+  notFoundComponent: NotFoundPage,
   shellComponent: RootDocument,
 })
+
+function NotFoundPage() {
+  return (
+    <main style={{ textAlign: 'center', padding: '6rem 1rem' }}>
+      <Typography.Title
+        level={1}
+        style={{
+          background: 'linear-gradient(135deg, #6366f1, #a78bfa)',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          fontSize: '6rem',
+          margin: 0,
+        }}
+      >
+        404
+      </Typography.Title>
+      <Typography.Paragraph type="secondary" style={{ fontSize: '1.1rem', marginBottom: 32 }}>
+        Halaman tidak ditemukan
+      </Typography.Paragraph>
+      <Link to="/">
+        <Button type="primary" icon={<ArrowLeft size={14} />} iconPosition="start">
+          Kembali ke Beranda
+        </Button>
+      </Link>
+    </main>
+  )
+}
 
 function AntdThemeWrapper({ children }: { children: React.ReactNode }) {
   const { antdThemeConfig } = useTheme()

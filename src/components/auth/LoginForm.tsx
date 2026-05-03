@@ -1,5 +1,5 @@
-import { LockOutlined, MailOutlined } from '@ant-design/icons'
-import { Alert, Button, Checkbox, Flex, Form, Input, Typography } from 'antd'
+import { Alert, App, Button, Checkbox, Flex, Form, Input, Typography } from 'antd'
+import { Lock, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { authClient } from '#/lib/auth-client'
 
@@ -19,6 +19,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [form] = Form.useForm<LoginFormValues>()
+  const { message } = App.useApp()
 
   const handleSubmit = async (values: LoginFormValues) => {
     setError('')
@@ -33,6 +34,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
       if (result.error) {
         setError(result.error.message || 'Login gagal. Periksa email dan password Anda.')
       } else {
+        message.success('Login berhasil! Selamat datang.')
         onSuccess?.()
       }
     } catch (_err) {
@@ -71,7 +73,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
         ]}
       >
         <Input
-          prefix={<MailOutlined style={{ color: 'var(--sea-ink-soft)' }} />}
+          prefix={<Mail style={{ color: 'var(--sea-ink-soft)' }} />}
           placeholder="nama@email.com"
           style={{ borderRadius: 10 }}
           autoComplete="email"
@@ -87,7 +89,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps) {
         ]}
       >
         <Input.Password
-          prefix={<LockOutlined style={{ color: 'var(--sea-ink-soft)' }} />}
+          prefix={<Lock style={{ color: 'var(--sea-ink-soft)' }} />}
           placeholder="••••••••"
           style={{ borderRadius: 10 }}
           autoComplete="current-password"

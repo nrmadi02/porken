@@ -1,12 +1,13 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Avatar, Button, Dropdown, Flex, Typography } from 'antd'
-import { LogOut, User } from 'lucide-react'
+import { LayoutDashboard, LogOut, User } from 'lucide-react'
 import { useTheme } from '#/integrations/theme-provider'
 import { authClient } from '#/lib/auth-client'
 
 export default function BetterAuthHeader() {
   const { data: session, isPending } = authClient.useSession()
   const { resolved } = useTheme()
+  const navigate = useNavigate()
 
   if (isPending) {
     return (
@@ -37,6 +38,14 @@ export default function BetterAuthHeader() {
         disabled: true,
       },
       { type: 'divider' as const },
+      {
+        key: 'dashboard',
+        label: 'Dashboard',
+        icon: <LayoutDashboard size={14} />,
+        onClick: () => {
+          void navigate({ to: '/dashboard' })
+        },
+      },
       {
         key: 'sign-out',
         label: 'Sign out',

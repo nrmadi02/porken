@@ -31,7 +31,7 @@ export default function AuthPageLayout({ children }: AuthPageLayoutProps) {
         className="rise-in"
         style={{
           width: '100%',
-          maxWidth: 420,
+          maxWidth: 500,
           padding: '2.5rem',
           borderRadius: 20,
           border: '1px solid var(--glass-border)',
@@ -73,7 +73,6 @@ export default function AuthPageLayout({ children }: AuthPageLayoutProps) {
             level={3}
             style={{
               margin: 0,
-              fontFamily: '"Fraunces", Georgia, serif',
               color: 'var(--sea-ink)',
               textAlign: 'center',
             }}

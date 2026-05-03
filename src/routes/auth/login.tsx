@@ -1,22 +1,22 @@
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import AuthPageLayout from '#/components/auth/AuthPageLayout'
 import LoginForm from '#/components/auth/LoginForm'
 import SocialLoginButtons from '#/components/auth/SocialLoginButtons'
-import { authClient } from '#/lib/auth-client'
+import { getCurrentUser } from '#/lib/auth-guard'
 
 export const Route = createFileRoute('/auth/login')({
+  beforeLoad: async ({ search }) => {
+    const user = await getCurrentUser()
+    if (user) {
+      const redirectTo = (search as { redirect?: string })?.redirect ?? '/'
+      throw redirect({ to: redirectTo })
+    }
+  },
   component: AuthLoginPage,
 })
 
 function AuthLoginPage() {
   const navigate = useNavigate()
-  const { data: session } = authClient.useSession()
-
-  // Redirect if already logged in
-  if (session?.user) {
-    navigate({ to: '/' })
-    return null
-  }
 
   return (
     <AuthPageLayout>
@@ -24,7 +24,6 @@ function AuthLoginPage() {
 
       <SocialLoginButtons
         onError={(msg) => {
-          // Pass error up - for now just log it
           console.error(msg)
         }}
       />

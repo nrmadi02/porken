@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { key: 'pricing', label: 'Harga', href: '/#pricing' },
   { key: 'how-it-works', label: 'Cara Kerja', href: '/#how-it-works' },
   { key: 'tech-stack', label: 'Teknologi', href: '/#tech-stack' },
+  { key: 'dashboard', label: 'Dashboard', href: '/dashboard' },
 ]
 
 export default function Header() {
