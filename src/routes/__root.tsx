@@ -3,8 +3,6 @@ import 'antd/dist/reset.css'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import { HeadContent, Link, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import Footer from '../components/Footer'
-import Header from '../components/Header'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 import { ThemeProvider, useTheme } from '../integrations/theme-provider'
@@ -95,11 +93,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body className="font-sans antialiased wrap-anywhere selection:bg-[rgba(99,102,241,0.18)]">
         <ThemeProvider>
-          <AntdThemeWrapper>
-            <Header />
-            {children}
-            <Footer />
-          </AntdThemeWrapper>
+          <AntdThemeWrapper>{children}</AntdThemeWrapper>
         </ThemeProvider>
         <TanStackDevtools
           config={{
