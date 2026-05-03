@@ -1,10 +1,9 @@
 import { useNavigate } from '@tanstack/react-router'
 import { createFileRoute } from '@tanstack/react-router'
-import { Button, Card, Col, Empty, Flex, Row, Statistic, Table, Typography, theme } from 'antd'
+import { Button, Col, Empty, Flex, Row, Statistic, Table, Typography, theme } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { BarChart3, DollarSign, Plus, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
-import { formatDateShort } from '#/lib/format'
-import { formatRupiah } from '#/lib/format'
+import { ArrowRight, BarChart3, DollarSign, Plus, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
+import { formatDateShort, formatRupiah } from '#/lib/format'
 import { getDashboardStats, getRecentTransactions } from '#/lib/server/dashboard.functions'
 
 const { Title, Paragraph, Text } = Typography
@@ -59,31 +58,33 @@ function DashboardPage() {
       title: 'Total Pendapatan',
       value: stats.totalRevenue,
       prefix: 'Rp',
-      icon: <TrendingUp size={20} style={{ color: token.colorSuccess }} />,
-      valueStyle: { color: token.colorSuccess },
+      icon: <TrendingUp size={22} style={{ color: '#10b981' }} />,
+      iconClass: 'kpi-icon-wrap--emerald',
+      valueColor: '#10b981',
     },
     {
       title: 'Total Pengeluaran',
       value: stats.totalExpenses,
       prefix: 'Rp',
-      icon: <TrendingDown size={20} style={{ color: token.colorError }} />,
-      valueStyle: { color: token.colorError },
+      icon: <TrendingDown size={22} style={{ color: '#ef4444' }} />,
+      iconClass: 'kpi-icon-wrap--rose',
+      valueColor: '#ef4444',
     },
     {
       title: 'Laba/Rugi Bersih',
       value: stats.netIncome,
       prefix: 'Rp',
-      icon: <DollarSign size={20} style={{ color: token.colorPrimary }} />,
-      valueStyle: {
-        color: stats.netIncome >= 0 ? token.colorPrimary : token.colorError,
-      },
+      icon: <DollarSign size={22} style={{ color: '#6366f1' }} />,
+      iconClass: 'kpi-icon-wrap--indigo',
+      valueColor: stats.netIncome >= 0 ? '#6366f1' : '#ef4444',
     },
     {
       title: 'Saldo Kas',
       value: stats.cashBalance,
       prefix: 'Rp',
-      icon: <Wallet size={20} style={{ color: token.colorWarning }} />,
-      valueStyle: { color: token.colorWarning },
+      icon: <Wallet size={22} style={{ color: '#f59e0b' }} />,
+      iconClass: 'kpi-icon-wrap--amber',
+      valueColor: '#f59e0b',
     },
   ]
 
@@ -107,110 +108,136 @@ function DashboardPage() {
       key: 'totalDebit',
       width: 180,
       align: 'right' as const,
-      render: (amount: number) => formatRupiah(amount),
+      render: (amount: number) => (
+        <Text strong style={{ color: token.colorText }}>
+          {formatRupiah(amount)}
+        </Text>
+      ),
     },
   ]
 
   return (
-    <Flex vertical gap={24}>
+    <Flex vertical gap={28}>
+      {/* Welcome */}
       <div>
-        <Title level={3} style={{ margin: 0 }}>
-          Selamat Datang, {firstName}!
+        <Title level={3} style={{ margin: 0, fontWeight: 700 }}>
+          Selamat Datang,{' '}
+          <span
+            style={{
+              background: 'linear-gradient(135deg, #6366f1, #818cf8)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+            }}
+          >
+            {firstName}
+          </span>
+          !
         </Title>
-        <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+        <Paragraph type="secondary" style={{ margin: '6px 0 0', fontSize: 15 }}>
           Berikut ringkasan keuangan Anda hari ini.
         </Paragraph>
       </div>
 
+      {/* KPI Cards */}
       <Row gutter={[16, 16]}>
         {statCards.map((stat) => (
           <Col key={stat.title} xs={24} sm={12} lg={6}>
-            <Card
-              style={{ borderRadius: 12 }}
-              styles={{
-                body: { padding: '20px 24px' },
-              }}
-            >
-              <Flex align="center" justify="space-between" style={{ marginBottom: 8 }}>
-                <Text type="secondary" style={{ fontSize: 13 }}>
+            <div className="dashboard-card" style={{ padding: '20px 22px' }}>
+              <Flex align="center" justify="space-between" style={{ marginBottom: 14 }}>
+                <Text type="secondary" style={{ fontSize: 13, fontWeight: 500 }}>
                   {stat.title}
                 </Text>
-                <div
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    background: `${stat.valueStyle.color}15`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {stat.icon}
-                </div>
+                <div className={`kpi-icon-wrap ${stat.iconClass}`}>{stat.icon}</div>
               </Flex>
               <Statistic
                 value={stat.value}
                 prefix={stat.prefix}
-                valueStyle={{ fontSize: 22, fontWeight: 700, ...stat.valueStyle }}
+                formatter={(val) => (
+                  <span style={{ fontSize: 24, fontWeight: 700, color: stat.valueColor }}>
+                    {typeof val === 'number' ? formatRupiah(val) : val}
+                  </span>
+                )}
+                valueStyle={{ margin: 0, lineHeight: 1.2 }}
               />
-            </Card>
+            </div>
           </Col>
         ))}
       </Row>
 
-      <Card
-        title="Transaksi Terakhir"
-        style={{ borderRadius: 12 }}
-        styles={{
-          header: { borderBottom: `1px solid ${token.colorBorderSecondary}` },
-        }}
-        extra={
+      {/* Recent Transactions */}
+      <div className="dashboard-card">
+        <div
+          style={{
+            padding: '16px 22px',
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Text strong style={{ fontSize: 15 }}>
+            Transaksi Terakhir
+          </Text>
           <Button
             type="link"
             size="small"
-            onClick={() => navigate({ to: '/transactions' as string })}
+            icon={<ArrowRight size={14} />}
+            iconPosition="end"
+            onClick={() => navigate({ to: '/transactions' })}
           >
             Lihat Semua
           </Button>
-        }
-      >
-        {recentTransactions.length === 0 ? (
-          <Empty description="Belum ada transaksi" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-        ) : (
-          <Table<RecentTransaction>
-            dataSource={recentTransactions}
-            columns={recentColumns}
-            rowKey="id"
-            pagination={false}
-            size="small"
-          />
-        )}
-      </Card>
+        </div>
+        <div style={{ padding: '8px 0' }}>
+          {recentTransactions.length === 0 ? (
+            <Empty
+              description="Belum ada transaksi"
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              style={{ padding: '40px 0' }}
+            />
+          ) : (
+            <Table<RecentTransaction>
+              dataSource={recentTransactions}
+              columns={recentColumns}
+              rowKey="id"
+              pagination={false}
+              size="small"
+              style={{ padding: '0 22px' }}
+            />
+          )}
+        </div>
+      </div>
 
-      <Card
-        title="Aksi Cepat"
-        style={{ borderRadius: 12 }}
-        styles={{
-          header: { borderBottom: `1px solid ${token.colorBorderSecondary}` },
-        }}
-      >
+      {/* Quick Actions */}
+      <div className="dashboard-card" style={{ padding: '16px 22px' }}>
+        <Text strong style={{ fontSize: 15, display: 'block', marginBottom: 14 }}>
+          Aksi Cepat
+        </Text>
         <Flex gap={12} wrap="wrap">
           <Button
             type="primary"
             icon={<Plus size={16} />}
-            onClick={() => navigate({ to: '/transactions' as string })}
+            size="large"
+            style={{
+              borderRadius: 10,
+              background: 'linear-gradient(135deg, #6366f1, #818cf8)',
+              border: 'none',
+              boxShadow: '0 4px 14px rgba(99,102,241,0.25)',
+            }}
+            onClick={() => navigate({ to: '/transactions/new' })}
           >
             Tambah Transaksi
           </Button>
           <Button
             icon={<BarChart3 size={16} />}
-            onClick={() => navigate({ to: '/reports/profit-loss' as string })}
+            size="large"
+            style={{ borderRadius: 10 }}
+            onClick={() => navigate({ to: '/reports/profit-loss' })}
           >
             Lihat Laporan
           </Button>
         </Flex>
-      </Card>
+      </div>
     </Flex>
   )
 }
