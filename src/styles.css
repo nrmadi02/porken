@@ -6,6 +6,10 @@
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
 }
 
+:root {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+}
+
 /* ─── CSS Variables: Light Mode ─── */
 :root {
   --sea-ink: #173a40;
@@ -702,7 +706,8 @@ a {
   background: var(--surface-strong);
   border: 1px solid var(--line);
   border-radius: 16px;
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, border-color 260ms ease;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, border-color
+    260ms ease;
 }
 
 .dashboard-card:hover {
@@ -734,7 +739,7 @@ a {
 }
 
 .kpi-icon-wrap::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: 12px;
@@ -746,10 +751,18 @@ a {
   opacity: 0.22;
 }
 
-.kpi-icon-wrap--indigo::before { background: #6366f1; }
-.kpi-icon-wrap--emerald::before { background: #10b981; }
-.kpi-icon-wrap--amber::before { background: #f59e0b; }
-.kpi-icon-wrap--rose::before { background: #ef4444; }
+.kpi-icon-wrap--indigo::before {
+  background: #6366f1;
+}
+.kpi-icon-wrap--emerald::before {
+  background: #10b981;
+}
+.kpi-icon-wrap--amber::before {
+  background: #f59e0b;
+}
+.kpi-icon-wrap--rose::before {
+  background: #ef4444;
+}
 
 /* ─── Trend Badge ─── */
 .trend-badge {
@@ -787,6 +800,19 @@ a {
 /* ─── Dashboard User Card Hover ─── */
 .dashboard-user-card:hover {
   background: rgba(99, 102, 241, 0.08) !important;
+}
+
+/* ─── Ant Design Table Sort Tooltip Fix ─── */
+/* Ant Design sort tooltip uses dark bg by default, but color token can clash in light mode */
+.ant-table-column-sorter-tooltip .ant-tooltip-inner,
+.ant-tooltip.ant-table-column-sorter-tooltip .ant-tooltip-inner {
+  color: #fff !important;
+  background-color: rgba(0, 0, 0, 0.85) !important;
+}
+
+.ant-table-column-sorter-tooltip .ant-tooltip-arrow::before,
+.ant-tooltip.ant-table-column-sorter-tooltip .ant-tooltip-arrow::before {
+  background: rgba(0, 0, 0, 0.85) !important;
 }
 
 /* ─── Mobile Fixes ─── */

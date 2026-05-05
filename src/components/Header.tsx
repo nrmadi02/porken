@@ -113,7 +113,12 @@ export default function Header() {
           <ThemeToggle />
           {!isMobile && (
             <Link to="/dashboard">
-              <Button type="primary" icon={<ArrowRight size={14} />} iconPosition="end" size="middle">
+              <Button
+                type="primary"
+                icon={<ArrowRight size={14} />}
+                iconPosition="end"
+                size="middle"
+              >
                 Dashboard
               </Button>
             </Link>

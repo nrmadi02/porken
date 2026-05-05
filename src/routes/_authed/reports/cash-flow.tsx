@@ -1,21 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  App as AntdApp,
-  Card,
-  DatePicker,
-  Flex,
-  Statistic,
-  Table,
-  Tag,
-  Typography,
-  theme,
-} from 'antd'
+import { Card, DatePicker, Flex, Statistic, Table, Tag, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { ReportHeader } from '#/components/accounting/report-header'
 import { formatRupiah } from '#/lib/format'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { useCashFlow } from '#/lib/queries/reports'
 import { getCashFlow } from '#/lib/server/reports.functions'
 
 const { Text } = Typography
@@ -33,40 +25,43 @@ function getCurrentMonthRange(): [dayjs.Dayjs, dayjs.Dayjs] {
 
 export const Route = createFileRoute('/_authed/reports/cash-flow')({
   component: CashFlowPage,
+  loader: async ({ context }) => {
+    const [start, end] = getCurrentMonthRange()
+    const result = await getCashFlow({
+      data: {
+        dateFrom: start.startOf('day').toISOString(),
+        dateTo: end.endOf('day').toISOString(),
+      },
+    })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.reports.cashFlow(
+        start.startOf('day').toISOString(),
+        end.endOf('day').toISOString(),
+      ),
+      queryFn: () => Promise.resolve(result),
+    })
+    return { result }
+  },
 })
 
 function CashFlowPage() {
   const { token } = theme.useToken()
-  const { message } = AntdApp.useApp()
 
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs]>(getCurrentMonthRange())
-  const [report, setReport] = useState<Awaited<ReturnType<typeof getCashFlow>> | null>(null)
-  const [loading, setLoading] = useState(false)
 
-  async function fetchReport(dates: [dayjs.Dayjs, dayjs.Dayjs]) {
-    setLoading(true)
-    try {
-      const result = await getCashFlow({
-        data: {
-          dateFrom: dates[0].startOf('day').toISOString(),
-          dateTo: dates[1].endOf('day').toISOString(),
-        },
-      })
-      setReport(result)
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Gagal memuat laporan'
-      message.error(errorMessage)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const {
+    data: report,
+    isLoading,
+    error,
+  } = useCashFlow(
+    dateRange[0].startOf('day').toISOString(),
+    dateRange[1].endOf('day').toISOString(),
+  )
 
   function handleDateChange(dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) {
     // biome-ignore lint/complexity/useOptionalChain: <explanation>
     if (dates && dates[0] && dates[1]) {
-      const range: [dayjs.Dayjs, dayjs.Dayjs] = [dates[0], dates[1]]
-      setDateRange(range)
-      fetchReport(range)
+      setDateRange([dates[0], dates[1]])
     }
   }
 
@@ -116,7 +111,7 @@ function CashFlowPage() {
           />
         </ReportHeader>
 
-        {!report && !loading && (
+        {!report && !isLoading && (
           <Card
             style={{
               borderRadius: 12,
@@ -128,9 +123,15 @@ function CashFlowPage() {
           </Card>
         )}
 
-        {loading && <Card loading style={{ borderRadius: 12, minHeight: 200 }} />}
+        {isLoading && <Card loading style={{ borderRadius: 12, minHeight: 200 }} />}
 
-        {report && !loading && (
+        {error && !isLoading && (
+          <Card style={{ borderRadius: 12, textAlign: 'center', padding: 40 }}>
+            <Text type="danger">Gagal memuat laporan: {error.message}</Text>
+          </Card>
+        )}
+
+        {report && !isLoading && (
           <Flex vertical gap={16}>
             {/* Period info */}
             <Card

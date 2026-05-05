@@ -1,14 +1,7 @@
-import { Button, Col, Flex, Grid, Row, Statistic, Tag, Typography } from 'antd'
 import { Link } from '@tanstack/react-router'
+import { Button, Col, Flex, Grid, Row, Statistic, Tag, Typography } from 'antd'
 import { motion } from 'framer-motion'
-import {
-  ArrowRight,
-  Banknote,
-  ShieldCheck,
-  ShoppingCart,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react'
+import { ArrowRight, Banknote, ShieldCheck, ShoppingCart, Sparkles, TrendingUp } from 'lucide-react'
 import { fadeInUp, staggerContainer, useScrollReveal } from './useScrollReveal'
 
 const { useBreakpoint } = Grid

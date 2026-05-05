@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { formatDateShort, formatRupiah } from '#/lib/format'
+import { useDashboardStats, useRecentTransactions } from '#/lib/queries/dashboard'
+import { queryKeys } from '#/lib/queries/query-keys'
 import { getDashboardStats, getRecentTransactions } from '#/lib/server/dashboard.functions'
 
 const { Title, Paragraph, Text } = Typography
@@ -35,23 +37,22 @@ interface RecentTransaction {
   }[]
 }
 
-interface DashboardLoaderData {
-  stats: {
-    totalRevenue: number
-    totalExpenses: number
-    netIncome: number
-    cashBalance: number
-  }
-  recentTransactions: RecentTransaction[]
-}
-
 export const Route = createFileRoute('/_authed/dashboard')({
   component: DashboardPage,
-  loader: async () => {
+  loader: async ({ context }) => {
     const [stats, recentTransactions] = await Promise.all([
       getDashboardStats(),
       getRecentTransactions(),
     ])
+    // Hydrate React Query cache dari SSR data
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.dashboard.stats(),
+      queryFn: () => Promise.resolve(stats),
+    })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.dashboard.recentTransactions(),
+      queryFn: () => Promise.resolve(recentTransactions),
+    })
     return { stats, recentTransactions }
   },
 })
@@ -99,7 +100,10 @@ function TrendBadge({
 }) {
   if (direction === 'neutral') {
     return (
-      <span className="trend-badge" style={{ background: 'rgba(148,163,184,0.12)', color: '#64748b' }}>
+      <span
+        className="trend-badge"
+        style={{ background: 'rgba(148,163,184,0.12)', color: '#64748b' }}
+      >
         {value}
       </span>
     )
@@ -115,16 +119,21 @@ function TrendBadge({
 
 function DashboardPage() {
   const { user } = Route.useRouteContext()
-  const { stats, recentTransactions } = Route.useLoaderData() as DashboardLoaderData
   const navigate = useNavigate()
   const { token } = theme.useToken()
 
+  const { data: stats } = useDashboardStats()
+  const { data: recentTransactions, isLoading: transactionsLoading } = useRecentTransactions()
+
   const firstName = user.name?.split(' ')[0] ?? 'User'
+
+  const safeStats = stats ?? { totalRevenue: 0, totalExpenses: 0, netIncome: 0, cashBalance: 0 }
+  const safeTransactions = recentTransactions ?? []
 
   const statCards = [
     {
       title: 'Total Pendapatan',
-      value: stats.totalRevenue,
+      value: safeStats.totalRevenue,
       icon: <TrendingUp size={22} style={{ color: '#10b981' }} />,
       iconClass: 'kpi-icon-wrap--emerald',
       valueColor: '#10b981',
@@ -132,7 +141,7 @@ function DashboardPage() {
     },
     {
       title: 'Total Pengeluaran',
-      value: stats.totalExpenses,
+      value: safeStats.totalExpenses,
       icon: <TrendingDown size={22} style={{ color: '#ef4444' }} />,
       iconClass: 'kpi-icon-wrap--rose',
       valueColor: '#ef4444',
@@ -140,18 +149,18 @@ function DashboardPage() {
     },
     {
       title: 'Laba/Rugi Bersih',
-      value: stats.netIncome,
+      value: safeStats.netIncome,
       icon: <DollarSign size={22} style={{ color: '#6366f1' }} />,
       iconClass: 'kpi-icon-wrap--indigo',
-      valueColor: stats.netIncome >= 0 ? '#6366f1' : '#ef4444',
+      valueColor: safeStats.netIncome >= 0 ? '#6366f1' : '#ef4444',
       trend: {
-        direction: stats.netIncome >= 0 ? ('up' as const) : ('down' as const),
+        direction: safeStats.netIncome >= 0 ? ('up' as const) : ('down' as const),
         value: '23.1%',
       },
     },
     {
       title: 'Saldo Kas',
-      value: stats.cashBalance,
+      value: safeStats.cashBalance,
       icon: <Wallet size={22} style={{ color: '#f59e0b' }} />,
       iconClass: 'kpi-icon-wrap--amber',
       valueColor: '#f59e0b',
@@ -260,13 +269,17 @@ function DashboardPage() {
             size="small"
             icon={<ArrowRight size={14} />}
             iconPosition="end"
-            onClick={() => navigate({ to: '/transactions' })}
+            onClick={() => navigate({ to: '/transactions', search: { page: 1, pageSize: 20 } })}
           >
             Lihat Semua
           </Button>
         </div>
         <div style={{ padding: '8px 0' }}>
-          {recentTransactions.length === 0 ? (
+          {transactionsLoading ? (
+            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+              <Text type="secondary">Memuat...</Text>
+            </div>
+          ) : safeTransactions.length === 0 ? (
             <Empty
               description="Belum ada transaksi"
               image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -274,7 +287,7 @@ function DashboardPage() {
             />
           ) : (
             <Table<RecentTransaction>
-              dataSource={recentTransactions}
+              dataSource={safeTransactions}
               columns={recentColumns}
               rowKey="id"
               pagination={false}

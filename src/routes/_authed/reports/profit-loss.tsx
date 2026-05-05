@@ -1,11 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { App as AntdApp, Card, DatePicker, Flex, Statistic, Table, Typography, theme } from 'antd'
+import { Card, DatePicker, Flex, Statistic, Table, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { ReportHeader } from '#/components/accounting/report-header'
 import { formatRupiah } from '#/lib/format'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { useProfitLoss } from '#/lib/queries/reports'
 import { getProfitLoss } from '#/lib/server/reports.functions'
 
 const { Text } = Typography
@@ -24,40 +26,44 @@ function getCurrentMonthRange(): [dayjs.Dayjs, dayjs.Dayjs] {
 
 export const Route = createFileRoute('/_authed/reports/profit-loss')({
   component: ProfitLossPage,
+  loader: async ({ context }) => {
+    const [start, end] = getCurrentMonthRange()
+    const result = await getProfitLoss({
+      data: {
+        dateFrom: start.startOf('day').toISOString(),
+        dateTo: end.endOf('day').toISOString(),
+      },
+    })
+    // Hydrate React Query cache dari SSR
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.reports.profitLoss(
+        start.startOf('day').toISOString(),
+        end.endOf('day').toISOString(),
+      ),
+      queryFn: () => Promise.resolve(result),
+    })
+    return { result }
+  },
 })
 
 function ProfitLossPage() {
   const { token } = theme.useToken()
-  const { message } = AntdApp.useApp()
 
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs]>(getCurrentMonthRange())
-  const [report, setReport] = useState<Awaited<ReturnType<typeof getProfitLoss>> | null>(null)
-  const [loading, setLoading] = useState(false)
 
-  async function fetchReport(dates: [dayjs.Dayjs, dayjs.Dayjs]) {
-    setLoading(true)
-    try {
-      const result = await getProfitLoss({
-        data: {
-          dateFrom: dates[0].startOf('day').toISOString(),
-          dateTo: dates[1].endOf('day').toISOString(),
-        },
-      })
-      setReport(result)
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Gagal memuat laporan'
-      message.error(errorMessage)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const {
+    data: report,
+    isLoading,
+    error,
+  } = useProfitLoss(
+    dateRange[0].startOf('day').toISOString(),
+    dateRange[1].endOf('day').toISOString(),
+  )
 
   function handleDateChange(dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) {
     // biome-ignore lint/complexity/useOptionalChain: <explanation>
     if (dates && dates[0] && dates[1]) {
-      const range: [dayjs.Dayjs, dayjs.Dayjs] = [dates[0], dates[1]]
-      setDateRange(range)
-      fetchReport(range)
+      setDateRange([dates[0], dates[1]])
     }
   }
 
@@ -118,7 +124,7 @@ function ProfitLossPage() {
           />
         </ReportHeader>
 
-        {!report && !loading && (
+        {!report && !isLoading && (
           <Card
             style={{
               borderRadius: 12,
@@ -130,9 +136,21 @@ function ProfitLossPage() {
           </Card>
         )}
 
-        {loading && <Card loading style={{ borderRadius: 12, minHeight: 200 }} />}
+        {isLoading && <Card loading style={{ borderRadius: 12, minHeight: 200 }} />}
 
-        {report && !loading && (
+        {error && !isLoading && (
+          <Card
+            style={{
+              borderRadius: 12,
+              textAlign: 'center',
+              padding: 40,
+            }}
+          >
+            <Text type="danger">Gagal memuat laporan: {error.message}</Text>
+          </Card>
+        )}
+
+        {report && !isLoading && (
           <Flex vertical gap={16}>
             {/* Period info */}
             <Card

@@ -1,6 +1,8 @@
 import { theme } from 'antd'
 
 const sharedToken = {
+  fontFamily:
+    '"Manrope", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   colorPrimary: '#6366f1',
   colorSuccess: '#10b981',
   colorWarning: '#f59e0b',
@@ -145,7 +147,8 @@ export const antdLightTheme = {
     colorBgContainer: '#ffffff',
     colorBgElevated: '#f8fafc',
     colorBgLayout: '#f1f5f9',
-    colorBgSpotlight: 'rgba(255, 255, 255, 0.95)',
+    colorBgSpotlight:
+      'rgba(0, 0, 0, 0.85)' /* tooltip background — must stay dark so white tooltip text is visible */,
     colorBgMask: 'rgba(0, 0, 0, 0.45)',
     colorBorder: '#e2e8f0',
     colorBorderSecondary: '#f1f5f9',

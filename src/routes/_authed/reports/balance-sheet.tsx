@@ -1,11 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { App as AntdApp, Card, DatePicker, Flex, Statistic, Table, Typography, theme } from 'antd'
+import { Card, DatePicker, Flex, Statistic, Table, Typography, theme } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
 import { ReportHeader } from '#/components/accounting/report-header'
 import { formatRupiah } from '#/lib/format'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { useBalanceSheet } from '#/lib/queries/reports'
 import { getBalanceSheet } from '#/lib/server/reports.functions'
 
 const { Text } = Typography
@@ -19,35 +21,29 @@ interface AccountRow {
 
 export const Route = createFileRoute('/_authed/reports/balance-sheet')({
   component: BalanceSheetPage,
+  loader: async ({ context }) => {
+    const now = dayjs()
+    const result = await getBalanceSheet({
+      data: { asOfDate: now.endOf('day').toISOString() },
+    })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.reports.balanceSheet(now.endOf('day').toISOString()),
+      queryFn: () => Promise.resolve(result),
+    })
+    return { result }
+  },
 })
 
 function BalanceSheetPage() {
   const { token } = theme.useToken()
-  const { message } = AntdApp.useApp()
 
   const [asOfDate, setAsOfDate] = useState<dayjs.Dayjs>(dayjs())
-  const [report, setReport] = useState<Awaited<ReturnType<typeof getBalanceSheet>> | null>(null)
-  const [loading, setLoading] = useState(false)
 
-  async function fetchReport(date: dayjs.Dayjs) {
-    setLoading(true)
-    try {
-      const result = await getBalanceSheet({
-        data: { asOfDate: date.endOf('day').toISOString() },
-      })
-      setReport(result)
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Gagal memuat laporan'
-      message.error(errorMessage)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const { data: report, isLoading, error } = useBalanceSheet(asOfDate.endOf('day').toISOString())
 
   function handleDateChange(date: dayjs.Dayjs | null) {
     if (date) {
       setAsOfDate(date)
-      fetchReport(date)
     }
   }
 
@@ -138,7 +134,7 @@ function BalanceSheetPage() {
           </Flex>
         </ReportHeader>
 
-        {!report && !loading && (
+        {!report && !isLoading && (
           <Card
             style={{
               borderRadius: 12,
@@ -150,9 +146,15 @@ function BalanceSheetPage() {
           </Card>
         )}
 
-        {loading && <Card loading style={{ borderRadius: 12, minHeight: 200 }} />}
+        {isLoading && <Card loading style={{ borderRadius: 12, minHeight: 200 }} />}
 
-        {report && !loading && (
+        {error && !isLoading && (
+          <Card style={{ borderRadius: 12, textAlign: 'center', padding: 40 }}>
+            <Text type="danger">Gagal memuat laporan: {error.message}</Text>
+          </Card>
+        )}
+
+        {report && !isLoading && (
           <Flex vertical gap={16}>
             {/* Date info */}
             <Card

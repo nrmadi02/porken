@@ -20,6 +20,7 @@ import {
   PiggyBank,
   Scale,
   Settings,
+  Tag,
   TrendingUp,
   User,
   Users,
@@ -83,6 +84,11 @@ function AuthedLayout() {
         key: '/contacts',
         icon: <Users size={18} />,
         label: 'Kontak',
+      },
+      {
+        key: '/categories',
+        icon: <Tag size={18} />,
+        label: 'Kategori',
       },
       {
         key: 'reports',
@@ -175,6 +181,7 @@ function AuthedLayout() {
     if (currentPath.startsWith('/transactions')) return 'Transaksi'
     if (currentPath.startsWith('/accounts')) return 'Akun / COA'
     if (currentPath.startsWith('/contacts')) return 'Kontak'
+    if (currentPath.startsWith('/categories')) return 'Kategori'
     if (currentPath === '/reports/profit-loss') return 'Laporan Laba/Rugi'
     if (currentPath === '/reports/balance-sheet') return 'Laporan Neraca'
     if (currentPath === '/reports/cash-flow') return 'Laporan Arus Kas'
