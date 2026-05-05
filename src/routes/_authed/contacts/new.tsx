@@ -1,10 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { App as AntdApp, Button, Card, Flex, Form, Typography } from 'antd'
 import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
 import { ContactForm } from '#/components/accounting/contact-form'
 import type { ContactFormValues } from '#/components/accounting/contact-form'
-import { createContact } from '#/lib/server/contacts.functions'
+import { useCreateContact } from '#/lib/mutations/contacts'
 
 const { Title } = Typography
 
@@ -15,13 +14,12 @@ export const Route = createFileRoute('/_authed/contacts/new')({
 function CreateContactPage() {
   const navigate = useNavigate()
   const { message } = AntdApp.useApp()
-  const [submitting, setSubmitting] = useState(false)
+  const createMutation = useCreateContact()
   const [form] = Form.useForm<ContactFormValues>()
 
   async function handleSubmit(values: ContactFormValues) {
-    setSubmitting(true)
     try {
-      await createContact({
+      await createMutation.mutateAsync({
         data: {
           name: values.name,
           type: values.type,
@@ -32,12 +30,10 @@ function CreateContactPage() {
         },
       })
       message.success('Kontak berhasil ditambahkan')
-      navigate({ to: '/contacts' as string })
+      navigate({ to: '/contacts' as const, search: { page: 1, pageSize: 20 } })
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan'
       message.error(errorMessage)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -55,7 +51,9 @@ function CreateContactPage() {
             <Button
               type="text"
               icon={<ArrowLeft size={16} />}
-              onClick={() => navigate({ to: '/contacts' as string })}
+              onClick={() =>
+                navigate({ to: '/contacts' as const, search: { page: 1, pageSize: 20 } })
+              }
             />
             <Title level={4} style={{ margin: 0 }}>
               Tambah Kontak Baru
@@ -68,11 +66,21 @@ function CreateContactPage() {
               paddingTop: 16,
             }}
           >
-            <ContactForm form={form} onSubmit={handleSubmit} loading={submitting} />
+            <ContactForm form={form} onSubmit={handleSubmit} loading={createMutation.isPending} />
 
             <Flex justify="flex-end" gap={8} style={{ marginTop: 8 }}>
-              <Button onClick={() => navigate({ to: '/contacts' as string })}>Batal</Button>
-              <Button type="primary" loading={submitting} onClick={() => form.submit()}>
+              <Button
+                onClick={() =>
+                  navigate({ to: '/contacts' as const, search: { page: 1, pageSize: 20 } })
+                }
+              >
+                Batal
+              </Button>
+              <Button
+                type="primary"
+                loading={createMutation.isPending}
+                onClick={() => form.submit()}
+              >
                 Simpan
               </Button>
             </Flex>

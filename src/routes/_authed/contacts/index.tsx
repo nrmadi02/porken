@@ -1,17 +1,19 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { App as AntdApp, Button, Card, Flex, Form, Modal, Select, Typography } from 'antd'
 import { Plus } from 'lucide-react'
+import type { Key } from 'react'
 import { useState } from 'react'
 import { ContactForm } from '#/components/accounting/contact-form'
 import type { ContactFormValues } from '#/components/accounting/contact-form'
 import { ContactTable } from '#/components/accounting/contact-table'
+import type { ContactRow } from '#/components/accounting/contact-table'
 import type { ContactType } from '#/generated/prisma/enums'
-import {
-  createContact,
-  deleteContact,
-  getContacts,
-  updateContact,
-} from '#/lib/server/contacts.functions'
+import { useCreateContact, useDeleteContact, useUpdateContact } from '#/lib/mutations/contacts'
+import { useContacts } from '#/lib/queries/contacts'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { DEFAULT_PAGE_SIZE } from '#/lib/search-params'
+import { getContacts } from '#/lib/server/contacts.functions'
+import { type ContactsSearch, contactsSearchSchema } from '#/lib/server/schemas/contacts.schemas'
 
 const { Title } = Typography
 
@@ -22,19 +24,35 @@ const TYPE_FILTER_OPTIONS: { value: ContactType; label: string }[] = [
 ]
 
 export const Route = createFileRoute('/_authed/contacts/')({
-  component: ContactsListPage,
-  loader: async () => {
-    const contacts = await getContacts()
-    return { contacts }
+  validateSearch: contactsSearchSchema,
+  loaderDeps: ({ search }) => ({ search }),
+  loader: async ({ context, deps: { search } }) => {
+    const result = await getContacts({ data: search })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.contacts.list(search),
+      queryFn: () => Promise.resolve(result),
+    })
+    return result
   },
+  component: ContactsListPage,
 })
 
 function ContactsListPage() {
-  const router = useRouter()
+  const navigate = Route.useNavigate()
+  const search = Route.useSearch()
   const { message } = AntdApp.useApp()
-  const { contacts } = Route.useLoaderData()
 
-  const [typeFilter, setTypeFilter] = useState<ContactType | undefined>(undefined)
+  const { page, pageSize, type } = search
+
+  const { data: result, isFetching } = useContacts(search)
+
+  const createMutation = useCreateContact()
+  const updateMutation = useUpdateContact()
+  const deleteMutation = useDeleteContact()
+
+  const contacts = result?.data ?? []
+  const total = result?.total ?? 0
+
   const [modalOpen, setModalOpen] = useState(false)
   const [editingContact, setEditingContact] = useState<
     | {
@@ -48,11 +66,46 @@ function ContactsListPage() {
       }
     | undefined
   >(undefined)
-  const [submitting, setSubmitting] = useState(false)
 
   const [form] = Form.useForm<ContactFormValues>()
 
-  const filteredContacts = typeFilter ? contacts.filter((c) => c.type === typeFilter) : contacts
+  function handleTypeFilterChange(value: ContactType | undefined) {
+    navigate({
+      search: (prev: ContactsSearch) => ({
+        ...prev,
+        type: value,
+        page: 1,
+      }),
+      replace: true,
+    })
+  }
+
+  function handleTableChange(
+    pagination: { current?: number; pageSize?: number },
+    sorter:
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }[],
+  ) {
+    const updates: Partial<ContactsSearch> = {
+      page: pagination.current ?? 1,
+      pageSize: pagination.pageSize ?? DEFAULT_PAGE_SIZE,
+    }
+
+    if (!Array.isArray(sorter)) {
+      if (sorter.field && sorter.order) {
+        updates.sortField = sorter.field as string
+        updates.sortOrder = sorter.order === 'ascend' ? 'asc' : 'desc'
+      } else {
+        updates.sortField = undefined
+        updates.sortOrder = undefined
+      }
+    }
+
+    navigate({
+      search: (prev: ContactsSearch) => ({ ...prev, ...updates }),
+      replace: true,
+    })
+  }
 
   function handleOpenCreate() {
     setEditingContact(undefined)
@@ -60,7 +113,7 @@ function ContactsListPage() {
     setModalOpen(true)
   }
 
-  function handleOpenEdit(contact: (typeof contacts)[number]) {
+  function handleOpenEdit(contact: ContactRow) {
     setEditingContact({
       id: contact.id,
       name: contact.name,
@@ -82,10 +135,9 @@ function ContactsListPage() {
   }
 
   async function handleSubmit(values: ContactFormValues) {
-    setSubmitting(true)
     try {
       if (editingContact) {
-        await updateContact({
+        await updateMutation.mutateAsync({
           data: {
             id: editingContact.id,
             name: values.name,
@@ -98,7 +150,7 @@ function ContactsListPage() {
         })
         message.success('Kontak berhasil diperbarui')
       } else {
-        await createContact({
+        await createMutation.mutateAsync({
           data: {
             name: values.name,
             type: values.type,
@@ -112,25 +164,23 @@ function ContactsListPage() {
       }
       setModalOpen(false)
       setEditingContact(undefined)
-      router.invalidate()
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan'
       message.error(errorMessage)
-    } finally {
-      setSubmitting(false)
     }
   }
 
-  async function handleDelete(contact: (typeof contacts)[number]) {
+  async function handleDelete(contact: ContactRow) {
     try {
-      await deleteContact({ data: { id: contact.id } })
+      await deleteMutation.mutateAsync({ data: { id: contact.id } })
       message.success(`Kontak "${contact.name}" berhasil dihapus`)
-      router.invalidate()
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Gagal menghapus kontak'
       message.error(errorMessage)
     }
   }
+
+  const isSubmitting = createMutation.isPending || updateMutation.isPending
 
   function handleModalClose() {
     setModalOpen(false)
@@ -162,12 +212,17 @@ function ContactsListPage() {
             placeholder="Filter berdasarkan tipe"
             style={{ width: 240 }}
             options={TYPE_FILTER_OPTIONS}
-            value={typeFilter}
-            onChange={setTypeFilter}
+            value={type}
+            onChange={handleTypeFilterChange}
           />
 
           <ContactTable
-            contacts={filteredContacts}
+            data={contacts}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            loading={isFetching}
+            onChange={handleTableChange}
             onEdit={handleOpenEdit}
             onDelete={handleDelete}
           />
@@ -183,7 +238,7 @@ function ContactsListPage() {
           <Button key="cancel" onClick={handleModalClose}>
             Batal
           </Button>,
-          <Button key="submit" type="primary" loading={submitting} onClick={() => form.submit()}>
+          <Button key="submit" type="primary" loading={isSubmitting} onClick={() => form.submit()}>
             {editingContact ? 'Simpan Perubahan' : 'Tambah'}
           </Button>,
         ]}
@@ -191,20 +246,8 @@ function ContactsListPage() {
         <ContactForm
           form={form}
           key={editingContact?.id ?? 'create'}
-          initialValues={
-            editingContact
-              ? {
-                  name: editingContact.name,
-                  type: editingContact.type,
-                  email: editingContact.email ?? undefined,
-                  phone: editingContact.phone ?? undefined,
-                  address: editingContact.address ?? undefined,
-                  notes: editingContact.notes ?? undefined,
-                }
-              : undefined
-          }
           onSubmit={handleSubmit}
-          loading={submitting}
+          loading={isSubmitting}
         />
       </Modal>
     </main>

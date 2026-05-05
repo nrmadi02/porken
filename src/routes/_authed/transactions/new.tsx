@@ -1,24 +1,39 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { App as AntdApp, Button, Card, Flex, Form, Typography } from 'antd'
 import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
 import { TransactionForm } from '#/components/accounting/transaction-form'
 import type { TransactionFormValues } from '#/components/accounting/transaction-form'
+import { useCreateTransaction } from '#/lib/mutations/transactions'
+import { useAccountsByType } from '#/lib/queries/accounts'
+import { useCategories } from '#/lib/queries/categories'
+import { useContacts } from '#/lib/queries/contacts'
+import { queryKeys } from '#/lib/queries/query-keys'
 import { getAccountsByType } from '#/lib/server/accounts.functions'
 import { getCategories } from '#/lib/server/categories.functions'
 import { getContacts } from '#/lib/server/contacts.functions'
-import { createSimpleTransaction } from '#/lib/server/transactions.functions'
 
 const { Title } = Typography
 
 export const Route = createFileRoute('/_authed/transactions/new')({
   component: CreateTransactionPage,
-  loader: async () => {
+  loader: async ({ context }) => {
     const [cashAccounts, categories, contacts] = await Promise.all([
       getAccountsByType({ data: { type: 'ASSET' } }),
       getCategories(),
-      getContacts(),
+      getContacts({ data: { page: 1, pageSize: 100 } }),
     ])
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.accounts.byType('ASSET'),
+      queryFn: () => Promise.resolve(cashAccounts),
+    })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.categories.list(),
+      queryFn: () => Promise.resolve(categories),
+    })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.contacts.list({ page: 1, pageSize: 100 }),
+      queryFn: () => Promise.resolve(contacts),
+    })
     return { cashAccounts, categories, contacts }
   },
 })
@@ -26,14 +41,20 @@ export const Route = createFileRoute('/_authed/transactions/new')({
 function CreateTransactionPage() {
   const navigate = useNavigate()
   const { message } = AntdApp.useApp()
-  const { cashAccounts, categories, contacts } = Route.useLoaderData()
-  const [submitting, setSubmitting] = useState(false)
+  const createMutation = useCreateTransaction()
   const [form] = Form.useForm<TransactionFormValues>()
 
+  const { data: cashAccounts } = useAccountsByType()
+  const { data: categories } = useCategories()
+  const { data: contactsResult } = useContacts({ page: 1, pageSize: 100 })
+
+  const safeAccounts = cashAccounts ?? []
+  const safeCategories = categories ?? []
+  const safeContacts = contactsResult?.data ?? []
+
   async function handleSubmit(values: TransactionFormValues) {
-    setSubmitting(true)
     try {
-      await createSimpleTransaction({
+      await createMutation.mutateAsync({
         data: {
           date: values.date.toISOString(),
           type: values.type,
@@ -47,12 +68,10 @@ function CreateTransactionPage() {
         },
       })
       message.success('Transaksi berhasil ditambahkan')
-      navigate({ to: '/transactions' as string })
+      navigate({ to: '/transactions' as const, search: { page: 1, pageSize: 20 } })
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan'
       message.error(errorMessage)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -70,7 +89,9 @@ function CreateTransactionPage() {
             <Button
               type="text"
               icon={<ArrowLeft size={16} />}
-              onClick={() => navigate({ to: '/transactions' as string })}
+              onClick={() =>
+                navigate({ to: '/transactions' as const, search: { page: 1, pageSize: 20 } })
+              }
             />
             <Title level={4} style={{ margin: 0 }}>
               Tambah Transaksi Baru
@@ -85,16 +106,26 @@ function CreateTransactionPage() {
           >
             <TransactionForm
               form={form}
-              accounts={cashAccounts}
-              categories={categories}
-              contacts={contacts}
+              accounts={safeAccounts}
+              categories={safeCategories}
+              contacts={safeContacts}
               onSubmit={handleSubmit}
-              loading={submitting}
+              loading={createMutation.isPending}
             />
 
             <Flex justify="flex-end" gap={8} style={{ marginTop: 8 }}>
-              <Button onClick={() => navigate({ to: '/transactions' as string })}>Batal</Button>
-              <Button type="primary" loading={submitting} onClick={() => form.submit()}>
+              <Button
+                onClick={() =>
+                  navigate({ to: '/transactions' as const, search: { page: 1, pageSize: 20 } })
+                }
+              >
+                Batal
+              </Button>
+              <Button
+                type="primary"
+                loading={createMutation.isPending}
+                onClick={() => form.submit()}
+              >
                 Simpan
               </Button>
             </Flex>

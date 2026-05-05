@@ -1,10 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { App as AntdApp, Button, Card, Flex, Form, Typography } from 'antd'
 import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
 import { AccountForm } from '#/components/accounting/account-form'
 import type { AccountFormValues } from '#/components/accounting/account-form'
-import { createAccount } from '#/lib/server/accounts.functions'
+import { useCreateAccount } from '#/lib/mutations/accounts'
 
 const { Title } = Typography
 
@@ -15,13 +14,12 @@ export const Route = createFileRoute('/_authed/accounts/new')({
 function CreateAccountPage() {
   const navigate = useNavigate()
   const { message } = AntdApp.useApp()
-  const [submitting, setSubmitting] = useState(false)
+  const createMutation = useCreateAccount()
   const [form] = Form.useForm<AccountFormValues>()
 
   async function handleSubmit(values: AccountFormValues) {
-    setSubmitting(true)
     try {
-      await createAccount({
+      await createMutation.mutateAsync({
         data: {
           code: values.code,
           name: values.name,
@@ -30,12 +28,10 @@ function CreateAccountPage() {
         },
       })
       message.success('Akun berhasil ditambahkan')
-      navigate({ to: '/accounts' })
+      navigate({ to: '/accounts' as const, search: { page: 1, pageSize: 20 } })
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan'
       message.error(errorMessage)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -53,7 +49,9 @@ function CreateAccountPage() {
             <Button
               type="text"
               icon={<ArrowLeft size={16} />}
-              onClick={() => navigate({ to: '/accounts' })}
+              onClick={() =>
+                navigate({ to: '/accounts' as const, search: { page: 1, pageSize: 20 } })
+              }
             />
             <Title level={4} style={{ margin: 0 }}>
               Tambah Akun Baru
@@ -66,11 +64,21 @@ function CreateAccountPage() {
               paddingTop: 16,
             }}
           >
-            <AccountForm form={form} onSubmit={handleSubmit} loading={submitting} />
+            <AccountForm form={form} onSubmit={handleSubmit} loading={createMutation.isPending} />
 
             <Flex justify="flex-end" gap={8} style={{ marginTop: 8 }}>
-              <Button onClick={() => navigate({ to: '/accounts' })}>Batal</Button>
-              <Button type="primary" loading={submitting} onClick={() => form.submit()}>
+              <Button
+                onClick={() =>
+                  navigate({ to: '/accounts' as const, search: { page: 1, pageSize: 20 } })
+                }
+              >
+                Batal
+              </Button>
+              <Button
+                type="primary"
+                loading={createMutation.isPending}
+                onClick={() => form.submit()}
+              >
                 Simpan
               </Button>
             </Flex>

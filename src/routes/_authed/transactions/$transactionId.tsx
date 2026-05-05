@@ -3,6 +3,8 @@ import { Button, Card, Descriptions, Flex, Table, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { ArrowLeft } from 'lucide-react'
 import { formatDate, formatRupiah } from '#/lib/format'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { useTransactionById } from '#/lib/queries/transactions'
 import { getTransactionById } from '#/lib/server/transactions.functions'
 
 const { Title } = Typography
@@ -27,9 +29,13 @@ interface TransactionDetail {
 
 export const Route = createFileRoute('/_authed/transactions/$transactionId')({
   component: TransactionDetailPage,
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
     const transaction = await getTransactionById({
       data: { id: params.transactionId },
+    })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.transactions.detail(params.transactionId),
+      queryFn: () => Promise.resolve(transaction),
     })
     return { transaction: transaction as unknown as TransactionDetail }
   },
@@ -37,10 +43,21 @@ export const Route = createFileRoute('/_authed/transactions/$transactionId')({
 
 function TransactionDetailPage() {
   const navigate = useNavigate()
-  const { transaction } = Route.useLoaderData()
+  const params = Route.useParams()
+  const { data: transaction, isLoading } = useTransactionById(params.transactionId)
 
-  const totalDebit = transaction.lines.reduce((sum, line) => sum + line.debit, 0)
-  const totalCredit = transaction.lines.reduce((sum, line) => sum + line.credit, 0)
+  const tx = transaction as unknown as TransactionDetail | undefined
+
+  if (isLoading || !tx) {
+    return (
+      <main style={{ maxWidth: 900, margin: '2rem auto', padding: '0 1rem' }}>
+        <Card loading style={{ borderRadius: 12, minHeight: 400 }} />
+      </main>
+    )
+  }
+
+  const totalDebit = tx.lines.reduce((sum, line) => sum + line.debit, 0)
+  const totalCredit = tx.lines.reduce((sum, line) => sum + line.credit, 0)
 
   const columns: TableColumnsType<TransactionDetail['lines'][number]> = [
     {
@@ -71,7 +88,7 @@ function TransactionDetailPage() {
   ]
 
   return (
-    <main style={{ maxWidth: 900, margin: '2rem auto', padding: '0 1rem' }}>
+    <main style={{ margin: '0 auto' }}>
       <Card
         style={{
           borderRadius: 12,
@@ -84,7 +101,7 @@ function TransactionDetailPage() {
             <Button
               type="text"
               icon={<ArrowLeft size={16} />}
-              onClick={() => navigate({ to: '/transactions' as string })}
+              onClick={() => navigate({ to: '/transactions', search: { page: 1, pageSize: 20 } })}
             />
             <Title level={4} style={{ margin: 0 }}>
               Detail Transaksi
@@ -95,19 +112,15 @@ function TransactionDetailPage() {
             bordered
             column={1}
             size="small"
-            style={{ borderTop: '1px solid var(--line)' }}
+            style={{ borderTop: '1px solid var(--line)', paddingTop: '1.5rem' }}
           >
-            <Descriptions.Item label="Tanggal">{formatDate(transaction.date)}</Descriptions.Item>
-            <Descriptions.Item label="Deskripsi">{transaction.description}</Descriptions.Item>
-            {transaction.referenceNo && (
-              <Descriptions.Item label="No. Referensi">{transaction.referenceNo}</Descriptions.Item>
+            <Descriptions.Item label="Tanggal">{formatDate(tx.date)}</Descriptions.Item>
+            <Descriptions.Item label="Deskripsi">{tx.description}</Descriptions.Item>
+            {tx.referenceNo && (
+              <Descriptions.Item label="No. Referensi">{tx.referenceNo}</Descriptions.Item>
             )}
-            {transaction.contact && (
-              <Descriptions.Item label="Kontak">{transaction.contact.name}</Descriptions.Item>
-            )}
-            {transaction.notes && (
-              <Descriptions.Item label="Catatan">{transaction.notes}</Descriptions.Item>
-            )}
+            {tx.contact && <Descriptions.Item label="Kontak">{tx.contact.name}</Descriptions.Item>}
+            {tx.notes && <Descriptions.Item label="Catatan">{tx.notes}</Descriptions.Item>}
           </Descriptions>
 
           <Title level={5} style={{ marginTop: 8 }}>
@@ -115,7 +128,7 @@ function TransactionDetailPage() {
           </Title>
 
           <Table<TransactionDetail['lines'][number]>
-            dataSource={transaction.lines}
+            dataSource={tx.lines}
             columns={columns}
             rowKey="id"
             pagination={false}

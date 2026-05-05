@@ -1,17 +1,19 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { App as AntdApp, Button, Card, Flex, Form, Modal, Select, Typography } from 'antd'
 import { Plus } from 'lucide-react'
+import type { Key } from 'react'
 import { useState } from 'react'
 import { AccountForm } from '#/components/accounting/account-form'
 import type { AccountFormValues } from '#/components/accounting/account-form'
 import { AccountTable } from '#/components/accounting/account-table'
+import type { LedgerAccountRow } from '#/components/accounting/account-table'
 import type { AccountType } from '#/generated/prisma/enums'
-import {
-  createAccount,
-  deleteAccount,
-  getAccounts,
-  updateAccount,
-} from '#/lib/server/accounts.functions'
+import { useCreateAccount, useDeleteAccount, useUpdateAccount } from '#/lib/mutations/accounts'
+import { useAccounts } from '#/lib/queries/accounts'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { DEFAULT_PAGE_SIZE } from '#/lib/search-params'
+import { getAccounts } from '#/lib/server/accounts.functions'
+import { type AccountsSearch, accountsSearchSchema } from '#/lib/server/schemas/accounts.schemas'
 
 const { Title } = Typography
 
@@ -24,19 +26,35 @@ const TYPE_FILTER_OPTIONS: { value: AccountType; label: string }[] = [
 ]
 
 export const Route = createFileRoute('/_authed/accounts/')({
-  component: AccountsListPage,
-  loader: async () => {
-    const accounts = await getAccounts()
-    return { accounts }
+  validateSearch: accountsSearchSchema,
+  loaderDeps: ({ search }) => ({ search }),
+  loader: async ({ context, deps: { search } }) => {
+    const result = await getAccounts({ data: search })
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.accounts.list(search),
+      queryFn: () => Promise.resolve(result),
+    })
+    return result
   },
+  component: AccountsListPage,
 })
 
 function AccountsListPage() {
-  const router = useRouter()
+  const navigate = Route.useNavigate()
+  const search = Route.useSearch()
   const { message } = AntdApp.useApp()
-  const { accounts } = Route.useLoaderData()
 
-  const [typeFilter, setTypeFilter] = useState<AccountType | undefined>(undefined)
+  const { page, pageSize, type } = search
+
+  const { data: result, isFetching } = useAccounts(search)
+
+  const createMutation = useCreateAccount()
+  const updateMutation = useUpdateAccount()
+  const deleteMutation = useDeleteAccount()
+
+  const accounts = result?.data ?? []
+  const total = result?.total ?? 0
+
   const [modalOpen, setModalOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState<
     | {
@@ -48,11 +66,46 @@ function AccountsListPage() {
       }
     | undefined
   >(undefined)
-  const [submitting, setSubmitting] = useState(false)
 
   const [form] = Form.useForm<AccountFormValues>()
 
-  const filteredAccounts = typeFilter ? accounts.filter((a) => a.type === typeFilter) : accounts
+  function handleTypeFilterChange(value: AccountType | undefined) {
+    navigate({
+      search: (prev: AccountsSearch) => ({
+        ...prev,
+        type: value,
+        page: 1,
+      }),
+      replace: true,
+    })
+  }
+
+  function handleTableChange(
+    pagination: { current?: number; pageSize?: number },
+    sorter:
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }[],
+  ) {
+    const updates: Partial<AccountsSearch> = {
+      page: pagination.current ?? 1,
+      pageSize: pagination.pageSize ?? DEFAULT_PAGE_SIZE,
+    }
+
+    if (!Array.isArray(sorter)) {
+      if (sorter.field && sorter.order) {
+        updates.sortField = sorter.field as string
+        updates.sortOrder = sorter.order === 'ascend' ? 'asc' : 'desc'
+      } else {
+        updates.sortField = undefined
+        updates.sortOrder = undefined
+      }
+    }
+
+    navigate({
+      search: (prev: AccountsSearch) => ({ ...prev, ...updates }),
+      replace: true,
+    })
+  }
 
   function handleOpenCreate() {
     setEditingAccount(undefined)
@@ -60,7 +113,7 @@ function AccountsListPage() {
     setModalOpen(true)
   }
 
-  function handleOpenEdit(account: (typeof accounts)[number]) {
+  function handleOpenEdit(account: LedgerAccountRow) {
     setEditingAccount({
       id: account.id,
       code: account.code,
@@ -68,24 +121,30 @@ function AccountsListPage() {
       type: account.type,
       description: account.description,
     })
+    form.setFieldsValue({
+      code: account.code,
+      name: account.name,
+      type: account.type,
+      description: account.description ?? undefined,
+    })
     setModalOpen(true)
   }
 
   async function handleSubmit(values: AccountFormValues) {
-    setSubmitting(true)
     try {
       if (editingAccount) {
-        await updateAccount({
+        await updateMutation.mutateAsync({
           data: {
             id: editingAccount.id,
             code: values.code,
             name: values.name,
+            type: values.type,
             description: values.description,
           },
         })
         message.success('Akun berhasil diperbarui')
       } else {
-        await createAccount({
+        await createMutation.mutateAsync({
           data: {
             code: values.code,
             name: values.name,
@@ -97,25 +156,23 @@ function AccountsListPage() {
       }
       setModalOpen(false)
       setEditingAccount(undefined)
-      router.invalidate()
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Terjadi kesalahan'
       message.error(errorMessage)
-    } finally {
-      setSubmitting(false)
     }
   }
 
-  async function handleDelete(account: (typeof accounts)[number]) {
+  async function handleDelete(account: LedgerAccountRow) {
     try {
-      await deleteAccount({ data: { id: account.id } })
+      await deleteMutation.mutateAsync({ data: { id: account.id } })
       message.success(`Akun "${account.name}" berhasil dihapus`)
-      router.invalidate()
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Gagal menghapus akun'
       message.error(errorMessage)
     }
   }
+
+  const isSubmitting = createMutation.isPending || updateMutation.isPending
 
   function handleModalClose() {
     setModalOpen(false)
@@ -147,12 +204,17 @@ function AccountsListPage() {
             placeholder="Filter berdasarkan tipe"
             style={{ width: 240 }}
             options={TYPE_FILTER_OPTIONS}
-            value={typeFilter}
-            onChange={setTypeFilter}
+            value={type}
+            onChange={handleTypeFilterChange}
           />
 
           <AccountTable
-            accounts={filteredAccounts}
+            data={accounts}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            loading={isFetching}
+            onChange={handleTableChange}
             onEdit={handleOpenEdit}
             onDelete={handleDelete}
           />
@@ -168,7 +230,7 @@ function AccountsListPage() {
           <Button key="cancel" onClick={handleModalClose}>
             Batal
           </Button>,
-          <Button key="submit" type="primary" loading={submitting} onClick={() => form.submit()}>
+          <Button key="submit" type="primary" loading={isSubmitting} onClick={() => form.submit()}>
             {editingAccount ? 'Simpan Perubahan' : 'Tambah'}
           </Button>,
         ]}
@@ -176,18 +238,8 @@ function AccountsListPage() {
         <AccountForm
           form={form}
           key={editingAccount?.id ?? 'create'}
-          initialValues={
-            editingAccount
-              ? {
-                  code: editingAccount.code,
-                  name: editingAccount.name,
-                  type: editingAccount.type,
-                  description: editingAccount.description ?? undefined,
-                }
-              : undefined
-          }
           onSubmit={handleSubmit}
-          loading={submitting}
+          loading={isSubmitting}
         />
       </Modal>
     </main>

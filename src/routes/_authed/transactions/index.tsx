@@ -1,86 +1,118 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { App as AntdApp, Button, Card, DatePicker, Flex, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import type { Key } from 'react'
 import { TransactionTable } from '#/components/accounting/transaction-table'
 import type { TransactionWithLines } from '#/components/accounting/transaction-table'
-import { deleteTransaction, getTransactionsFiltered } from '#/lib/server/transactions.functions'
+import { useDeleteTransaction } from '#/lib/mutations/transactions'
+import { queryKeys } from '#/lib/queries/query-keys'
+import { useTransactionsFiltered } from '#/lib/queries/transactions'
+import { DEFAULT_PAGE_SIZE } from '#/lib/search-params'
+import {
+  type TransactionsSearch,
+  transactionsSearchSchema,
+} from '#/lib/server/schemas/transactions.schemas'
+import { getTransactionsFiltered } from '#/lib/server/transactions.functions'
 
 const { Title } = Typography
 const { RangePicker } = DatePicker
 
-function getCurrentMonthRange(): [dayjs.Dayjs, dayjs.Dayjs] {
-  const start = dayjs().startOf('month')
-  const end = dayjs().endOf('month')
-  return [start, end]
-}
-
 export const Route = createFileRoute('/_authed/transactions/')({
-  component: TransactionsListPage,
-  loader: async () => {
-    const [start, end] = getCurrentMonthRange()
-    const transactions = await getTransactionsFiltered({
+  validateSearch: transactionsSearchSchema,
+  loaderDeps: ({ search }) => ({ search }),
+  loader: async ({ context, deps: { search } }) => {
+    const result = await getTransactionsFiltered({
       data: {
-        dateFrom: start.toISOString(),
-        dateTo: end.toISOString(),
+        dateFrom: search.dateFrom,
+        dateTo: search.dateTo,
+        page: search.page,
+        pageSize: search.pageSize,
+        sortField: search.sortField,
+        sortOrder: search.sortOrder,
       },
     })
-    return { transactions }
+    context.queryClient.ensureQueryData({
+      queryKey: queryKeys.transactions.filtered(search),
+      queryFn: () => Promise.resolve(result),
+    })
+    return result
   },
+  component: TransactionsListPage,
 })
 
 function TransactionsListPage() {
-  const router = useRouter()
-  const navigate = useNavigate()
+  const navigate = Route.useNavigate()
+  const search = Route.useSearch()
   const { message } = AntdApp.useApp()
-  const { transactions: initialTransactions } = Route.useLoaderData()
 
-  const [transactions, setTransactions] = useState(initialTransactions.data)
-  const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(
-    getCurrentMonthRange(),
-  )
+  const { page, pageSize, dateFrom, dateTo } = search
 
-  async function handleDateRangeChange(dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) {
-    // biome-ignore lint/complexity/useOptionalChain: <explanation>
-    if (dates && dates[0] && dates[1]) {
-      const range: [dayjs.Dayjs, dayjs.Dayjs] = [dates[0], dates[1]]
-      setDateRange(range)
-      try {
-        const result = await getTransactionsFiltered({
-          data: {
-            dateFrom: range[0].toISOString(),
-            dateTo: range[1].toISOString(),
-          },
-        })
-        setTransactions(result.data)
-      } catch (err: unknown) {
-        const errorMessage = err instanceof Error ? err.message : 'Gagal memuat transaksi'
-        message.error(errorMessage)
-      }
+  const { data: result, isFetching } = useTransactionsFiltered(search)
+
+  const deleteMutation = useDeleteTransaction()
+
+  const transactions = result?.data ?? []
+  const total = result?.total ?? 0
+
+  const dateRange: [dayjs.Dayjs, dayjs.Dayjs] | null =
+    dateFrom && dateTo ? [dayjs(dateFrom), dayjs(dateTo)] : null
+
+  function handleDateRangeChange(dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) {
+    if (dates?.[0] && dates?.[1]) {
+      navigate({
+        search: (prev: TransactionsSearch) => ({
+          ...prev,
+          dateFrom: dates[0]!.toISOString(),
+          dateTo: dates[1]!.toISOString(),
+          page: 1,
+        }),
+        replace: true,
+      })
     } else {
-      setDateRange(null)
-      try {
-        const result = await getTransactionsFiltered({
-          data: {
-            dateFrom: undefined,
-            dateTo: undefined,
-          },
-        })
-        setTransactions(result.data)
-      } catch (err: unknown) {
-        const errorMessage = err instanceof Error ? err.message : 'Gagal memuat transaksi'
-        message.error(errorMessage)
+      navigate({
+        search: (prev: TransactionsSearch) => ({
+          ...prev,
+          dateFrom: undefined,
+          dateTo: undefined,
+          page: 1,
+        }),
+        replace: true,
+      })
+    }
+  }
+
+  function handleTableChange(
+    pagination: { current?: number; pageSize?: number },
+    sorter:
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }[],
+  ) {
+    const updates: Partial<TransactionsSearch> = {
+      page: pagination.current ?? 1,
+      pageSize: pagination.pageSize ?? DEFAULT_PAGE_SIZE,
+    }
+
+    if (!Array.isArray(sorter)) {
+      if (sorter.field && sorter.order) {
+        updates.sortField = sorter.field as string
+        updates.sortOrder = sorter.order === 'ascend' ? 'asc' : 'desc'
+      } else {
+        updates.sortField = undefined
+        updates.sortOrder = undefined
       }
     }
+
+    navigate({
+      search: (prev: TransactionsSearch) => ({ ...prev, ...updates }),
+      replace: true,
+    })
   }
 
   async function handleDelete(transaction: TransactionWithLines) {
     try {
-      await deleteTransaction({ data: { id: transaction.id } })
+      await deleteMutation.mutateAsync({ data: { id: transaction.id } })
       message.success(`Transaksi "${transaction.description}" berhasil dihapus`)
-      setTransactions((prev) => prev.filter((t) => t.id !== transaction.id))
-      router.invalidate()
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : 'Gagal menghapus transaksi'
       message.error(errorMessage)
@@ -104,7 +136,7 @@ function TransactionsListPage() {
             <Button
               type="primary"
               icon={<Plus size={14} />}
-              onClick={() => navigate({ to: '/transactions/new' as string })}
+              onClick={() => navigate({ to: '/transactions/new' })}
             >
               Tambah Transaksi
             </Button>
@@ -119,7 +151,15 @@ function TransactionsListPage() {
             allowClear
           />
 
-          <TransactionTable transactions={transactions} onDelete={handleDelete} />
+          <TransactionTable
+            data={transactions}
+            total={total}
+            page={page}
+            pageSize={pageSize}
+            loading={isFetching}
+            onChange={handleTableChange}
+            onDelete={handleDelete}
+          />
         </Flex>
       </Card>
     </main>
