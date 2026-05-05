@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationSchema, sortSchema } from '#/lib/search-params'
 
 export const lineSchema = z.object({
   accountId: z.string(),
@@ -19,18 +20,15 @@ export const simpleTransactionSchema = z.object({
   referenceNo: z.string().optional(),
 })
 
-export const filteredSchema = z.object({
+export const transactionsSearchSchema = paginationSchema.extend(sortSchema.shape).extend({
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   accountId: z.string().optional(),
   contactId: z.string().optional(),
-  page: z.number().int().positive().default(1),
-  pageSize: z.number().int().positive().max(100).default(20),
 })
 
 export const idSchema = z.object({ id: z.string() })
-
-// --- Serialization types ---
+export type TransactionsSearch = z.infer<typeof transactionsSearchSchema>
 
 export interface ContactRaw {
   id: string

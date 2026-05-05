@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { paginationSchema, sortSchema } from '#/lib/search-params'
 
 export const contactTypeEnum = z.enum(['CUSTOMER', 'SUPPLIER', 'BOTH'])
 
@@ -21,4 +22,9 @@ export const updateContactSchema = z.object({
   notes: z.string().optional(),
 })
 
+export const contactsSearchSchema = paginationSchema.extend(sortSchema.shape).extend({
+  type: contactTypeEnum.optional(),
+})
+
 export const deleteContactSchema = z.object({ id: z.string() })
+export type ContactsSearch = z.infer<typeof contactsSearchSchema>

@@ -1,10 +1,14 @@
 import { createServerFn } from '@tanstack/react-start'
-import { filteredSchema, idSchema, simpleTransactionSchema } from './schemas/transactions.schemas'
+import {
+  idSchema,
+  simpleTransactionSchema,
+  transactionsSearchSchema,
+} from './schemas/transactions.schemas'
 import * as server from './transactions.server'
 import { getAuthedUserId } from './with-auth'
 
 export const getTransactionsFiltered = createServerFn({ method: 'POST' })
-  .inputValidator(filteredSchema)
+  .inputValidator(transactionsSearchSchema)
   .handler(async ({ data }) => {
     const userId = await getAuthedUserId()
     return server.getTransactionsFilteredFromDB(userId, data)

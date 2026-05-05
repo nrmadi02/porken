@@ -1,16 +1,19 @@
 import { createServerFn } from '@tanstack/react-start'
 import * as server from './contacts.server'
 import {
+  contactsSearchSchema,
   createContactSchema,
   deleteContactSchema,
   updateContactSchema,
 } from './schemas/contacts.schemas'
 import { getAuthedUserId } from './with-auth'
 
-export const getContacts = createServerFn({ method: 'GET' }).handler(async () => {
-  const userId = await getAuthedUserId()
-  return server.getContactsFromDB(userId)
-})
+export const getContacts = createServerFn({ method: 'POST' })
+  .inputValidator(contactsSearchSchema)
+  .handler(async ({ data }) => {
+    const userId = await getAuthedUserId()
+    return server.getContactsFromDB(userId, data)
+  })
 
 export const createContact = createServerFn({ method: 'POST' })
   .inputValidator(createContactSchema)

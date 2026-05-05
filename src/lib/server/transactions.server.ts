@@ -3,8 +3,8 @@ import { db } from '#/db/index'
 import type {
   TransactionLineRaw,
   TransactionRaw,
-  filteredSchema,
   simpleTransactionSchema,
+  transactionsSearchSchema,
 } from './schemas/transactions.schemas'
 
 export function serializeLine(line: TransactionLineRaw) {
@@ -56,7 +56,7 @@ async function resolveCounterAccount(
 
 export async function getTransactionsFilteredFromDB(
   userId: string,
-  data: z.infer<typeof filteredSchema>,
+  data: z.infer<typeof transactionsSearchSchema>,
 ) {
   const where: Record<string, unknown> = { userId }
 
@@ -77,6 +77,14 @@ export async function getTransactionsFilteredFromDB(
     }
   }
 
+  // Dynamic orderBy
+  const orderBy: Record<string, string>[] = []
+  if (data.sortField) {
+    orderBy.push({ [data.sortField]: data.sortOrder ?? 'desc' })
+  } else {
+    orderBy.push({ date: 'desc' })
+  }
+
   const [transactions, total] = await Promise.all([
     db.transaction.findMany({
       where,
@@ -89,7 +97,7 @@ export async function getTransactionsFilteredFromDB(
           },
         },
       },
-      orderBy: { date: 'desc' },
+      orderBy,
       skip: (data.page - 1) * data.pageSize,
       take: data.pageSize,
     }),

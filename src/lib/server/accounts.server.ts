@@ -2,23 +2,47 @@ import type { z } from 'zod'
 import { db } from '#/db/index'
 import type {
   accountTypeFilterSchema,
+  accountsSearchSchema,
   createAccountSchema,
   updateAccountSchema,
 } from './schemas/accounts.schemas'
 
-export async function getAccountsFromDB(userId: string) {
-  return db.ledgerAccount.findMany({
-    where: { userId },
-    orderBy: { code: 'asc' },
-  })
+export async function getAccountsFromDB(
+  userId: string,
+  data: z.infer<typeof accountsSearchSchema>,
+) {
+  const where: Record<string, unknown> = { userId }
+  if (data.type) where.type = data.type
+
+  const orderBy: Record<string, string>[] = []
+  if (data.sortField) {
+    orderBy.push({ [data.sortField]: data.sortOrder ?? 'asc' })
+  } else {
+    orderBy.push({ code: 'asc' })
+  }
+
+  const [accounts, total] = await Promise.all([
+    db.ledgerAccount.findMany({
+      where,
+      orderBy,
+      skip: (data.page - 1) * data.pageSize,
+      take: data.pageSize,
+    }),
+    db.ledgerAccount.count({ where }),
+  ])
+
+  return { data: accounts, total }
 }
 
 export async function getAccountsByTypeFromDB(
   userId: string,
   data: z.infer<typeof accountTypeFilterSchema>,
 ) {
+  const where: Record<string, unknown> = { userId, isActive: true }
+  if (data?.type) where.type = data.type
+
   return db.ledgerAccount.findMany({
-    where: { userId, type: data.type, isActive: true },
+    where,
     orderBy: { code: 'asc' },
   })
 }
