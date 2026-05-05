@@ -1,13 +1,26 @@
+import type { TablePaginationConfig } from 'antd'
 import { Badge, Button, Popconfirm, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { Edit, Trash2 } from 'lucide-react'
+import type { Key } from 'react'
 import type { LedgerAccount } from '#/generated/prisma/client'
 import type { AccountType } from '#/generated/prisma/enums'
+import { PAGE_SIZE_OPTIONS } from '#/lib/search-params'
 
 type LedgerAccountRow = LedgerAccount
 
 interface AccountTableProps {
-  accounts: LedgerAccountRow[]
+  data: LedgerAccountRow[]
+  total: number
+  page: number
+  pageSize: number
+  loading?: boolean
+  onChange: (
+    pagination: TablePaginationConfig,
+    sorter:
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }[],
+  ) => void
   onEdit: (account: LedgerAccountRow) => void
   onDelete: (account: LedgerAccountRow) => Promise<void>
 }
@@ -28,20 +41,29 @@ const TYPE_LABEL: Record<AccountType, string> = {
   EXPENSE: 'Beban',
 }
 
-function AccountTable({ accounts, onEdit, onDelete }: AccountTableProps) {
+function AccountTable({
+  data,
+  total,
+  page,
+  pageSize,
+  loading,
+  onChange,
+  onEdit,
+  onDelete,
+}: AccountTableProps) {
   const columns: TableColumnsType<LedgerAccountRow> = [
     {
       title: 'Kode',
       dataIndex: 'code',
       key: 'code',
       width: 120,
-      sorter: (a, b) => a.code.localeCompare(b.code),
+      sorter: true,
     },
     {
       title: 'Nama',
       dataIndex: 'name',
       key: 'name',
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: true,
     },
     {
       title: 'Tipe',
@@ -49,7 +71,7 @@ function AccountTable({ accounts, onEdit, onDelete }: AccountTableProps) {
       key: 'type',
       width: 140,
       render: (type: AccountType) => <Tag color={TYPE_TAG_COLOR[type]}>{TYPE_LABEL[type]}</Tag>,
-      sorter: (a, b) => a.type.localeCompare(b.type),
+      sorter: true,
     },
     {
       title: 'Deskripsi',
@@ -96,13 +118,20 @@ function AccountTable({ accounts, onEdit, onDelete }: AccountTableProps) {
 
   return (
     <Table<LedgerAccountRow>
-      dataSource={accounts}
+      dataSource={data}
       columns={columns}
       rowKey="id"
+      loading={loading}
       pagination={{
-        pageSize: 20,
+        current: page,
+        pageSize: pageSize,
+        total: total,
         showSizeChanger: true,
-        showTotal: (total) => `Total ${total} akun`,
+        pageSizeOptions: PAGE_SIZE_OPTIONS,
+        showTotal: (t) => `Total ${t} akun`,
+      }}
+      onChange={(pagination, _filters, sorter) => {
+        onChange(pagination, sorter)
       }}
       scroll={{ x: 700 }}
     />

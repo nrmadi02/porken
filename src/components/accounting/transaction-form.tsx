@@ -144,7 +144,7 @@ function TransactionForm({
           optionFilterProp="label"
           options={accounts.map((a) => ({
             value: a.id,
-            label: `${a.code} - ${a.name}`,
+            label: `${a.code} - ${a.name} (${a.type})`,
           }))}
         />
       </Form.Item>

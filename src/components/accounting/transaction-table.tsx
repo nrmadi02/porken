@@ -1,8 +1,11 @@
 import { useNavigate } from '@tanstack/react-router'
+import type { TablePaginationConfig } from 'antd'
 import { Button, Popconfirm, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { Eye, Trash2 } from 'lucide-react'
+import type { Key } from 'react'
 import { formatDateShort, formatRupiah } from '#/lib/format'
+import { PAGE_SIZE_OPTIONS } from '#/lib/search-params'
 
 interface SerializedLine {
   id: string
@@ -29,7 +32,17 @@ interface TransactionWithLines {
 }
 
 interface TransactionTableProps {
-  transactions: TransactionWithLines[]
+  data: TransactionWithLines[]
+  total: number
+  page: number
+  pageSize: number
+  loading?: boolean
+  onChange: (
+    pagination: TablePaginationConfig,
+    sorter:
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }[],
+  ) => void
   onDelete: (transaction: TransactionWithLines) => Promise<void>
 }
 
@@ -58,7 +71,15 @@ function getTotalCredit(lines: TransactionWithLines['lines']): number {
   return lines.reduce((sum, line) => sum + Number(line.credit), 0)
 }
 
-function TransactionTable({ transactions, onDelete }: TransactionTableProps) {
+function TransactionTable({
+  data,
+  total,
+  page,
+  pageSize,
+  loading,
+  onChange,
+  onDelete,
+}: TransactionTableProps) {
   const navigate = useNavigate()
 
   const columns: TableColumnsType<TransactionWithLines> = [
@@ -68,8 +89,7 @@ function TransactionTable({ transactions, onDelete }: TransactionTableProps) {
       key: 'date',
       width: 120,
       render: (date: Date | string) => formatDateShort(date),
-      sorter: (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-      defaultSortOrder: 'descend',
+      sorter: true,
     },
     {
       title: 'Deskripsi',
@@ -96,8 +116,8 @@ function TransactionTable({ transactions, onDelete }: TransactionTableProps) {
       width: 160,
       align: 'right',
       render: (_, record) => {
-        const total = getTotalDebit(record.lines)
-        return total > 0 ? formatRupiah(total) : '-'
+        const totalDebit = getTotalDebit(record.lines)
+        return totalDebit > 0 ? formatRupiah(totalDebit) : '-'
       },
     },
     {
@@ -106,8 +126,8 @@ function TransactionTable({ transactions, onDelete }: TransactionTableProps) {
       width: 160,
       align: 'right',
       render: (_, record) => {
-        const total = getTotalCredit(record.lines)
-        return total > 0 ? formatRupiah(total) : '-'
+        const totalCredit = getTotalCredit(record.lines)
+        return totalCredit > 0 ? formatRupiah(totalCredit) : '-'
       },
     },
     {
@@ -144,13 +164,20 @@ function TransactionTable({ transactions, onDelete }: TransactionTableProps) {
 
   return (
     <Table<TransactionWithLines>
-      dataSource={transactions}
+      dataSource={data}
       columns={columns}
       rowKey="id"
+      loading={loading}
       pagination={{
-        pageSize: 20,
+        current: page,
+        pageSize: pageSize,
+        total: total,
         showSizeChanger: true,
-        showTotal: (total) => `Total ${total} transaksi`,
+        pageSizeOptions: PAGE_SIZE_OPTIONS,
+        showTotal: (t) => `Total ${t} transaksi`,
+      }}
+      onChange={(pagination, _filters, sorter) => {
+        onChange(pagination, sorter)
       }}
       scroll={{ x: 800 }}
     />

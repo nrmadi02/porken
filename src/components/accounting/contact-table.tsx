@@ -1,13 +1,26 @@
+import type { TablePaginationConfig } from 'antd'
 import { Button, Popconfirm, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { Edit, Trash2 } from 'lucide-react'
+import type { Key } from 'react'
 import type { Contact } from '#/generated/prisma/client'
 import type { ContactType } from '#/generated/prisma/enums'
+import { PAGE_SIZE_OPTIONS } from '#/lib/search-params'
 
 type ContactRow = Contact
 
 interface ContactTableProps {
-  contacts: ContactRow[]
+  data: ContactRow[]
+  total: number
+  page: number
+  pageSize: number
+  loading?: boolean
+  onChange: (
+    pagination: TablePaginationConfig,
+    sorter:
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }
+      | { field?: Key | readonly Key[]; order?: 'ascend' | 'descend' | null }[],
+  ) => void
   onEdit: (contact: ContactRow) => void
   onDelete: (contact: ContactRow) => Promise<void>
 }
@@ -24,13 +37,22 @@ const TYPE_LABEL: Record<ContactType, string> = {
   BOTH: 'Keduanya',
 }
 
-function ContactTable({ contacts, onEdit, onDelete }: ContactTableProps) {
+function ContactTable({
+  data,
+  total,
+  page,
+  pageSize,
+  loading,
+  onChange,
+  onEdit,
+  onDelete,
+}: ContactTableProps) {
   const columns: TableColumnsType<ContactRow> = [
     {
       title: 'Nama',
       dataIndex: 'name',
       key: 'name',
-      sorter: (a, b) => a.name.localeCompare(b.name),
+      sorter: true,
     },
     {
       title: 'Tipe',
@@ -38,7 +60,7 @@ function ContactTable({ contacts, onEdit, onDelete }: ContactTableProps) {
       key: 'type',
       width: 140,
       render: (type: ContactType) => <Tag color={TYPE_TAG_COLOR[type]}>{TYPE_LABEL[type]}</Tag>,
-      sorter: (a, b) => a.type.localeCompare(b.type),
+      sorter: true,
     },
     {
       title: 'Email',
@@ -83,13 +105,20 @@ function ContactTable({ contacts, onEdit, onDelete }: ContactTableProps) {
 
   return (
     <Table<ContactRow>
-      dataSource={contacts}
+      dataSource={data}
       columns={columns}
       rowKey="id"
+      loading={loading}
       pagination={{
-        pageSize: 20,
+        current: page,
+        pageSize: pageSize,
+        total: total,
         showSizeChanger: true,
-        showTotal: (total) => `Total ${total} kontak`,
+        pageSizeOptions: PAGE_SIZE_OPTIONS,
+        showTotal: (t) => `Total ${t} kontak`,
+      }}
+      onChange={(pagination, _filters, sorter) => {
+        onChange(pagination, sorter)
       }}
       scroll={{ x: 600 }}
     />

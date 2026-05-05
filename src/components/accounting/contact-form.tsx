@@ -1,6 +1,5 @@
 import { Form, Input, Select } from 'antd'
 import type { FormInstance } from 'antd'
-import { useEffect } from 'react'
 
 interface ContactFormValues {
   name: string
@@ -24,13 +23,7 @@ const CONTACT_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'BOTH', label: 'Keduanya' },
 ]
 
-function ContactForm({ form, initialValues, onSubmit, loading }: ContactFormProps) {
-  useEffect(() => {
-    if (initialValues) {
-      form.setFieldsValue(initialValues)
-    }
-  }, [initialValues, form])
-
+function ContactForm({ form, onSubmit, loading }: ContactFormProps) {
   return (
     <Form form={form} layout="vertical" onFinish={onSubmit} autoComplete="off" disabled={loading}>
       <Form.Item

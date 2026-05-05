@@ -1,6 +1,5 @@
 import { Form, Input, Select } from 'antd'
 import type { FormInstance } from 'antd'
-import { useEffect } from 'react'
 import type { AccountType } from '#/generated/prisma/enums'
 
 interface AccountFormValues {
@@ -25,13 +24,7 @@ const ACCOUNT_TYPE_OPTIONS: { value: AccountType; label: string }[] = [
   { value: 'EXPENSE' as AccountType, label: 'Beban' },
 ]
 
-function AccountForm({ form, initialValues, onSubmit, loading }: AccountFormProps) {
-  useEffect(() => {
-    if (initialValues) {
-      form.setFieldsValue(initialValues)
-    }
-  }, [initialValues, form])
-
+function AccountForm({ form, onSubmit, loading }: AccountFormProps) {
   return (
     <Form form={form} layout="vertical" onFinish={onSubmit} autoComplete="off" disabled={loading}>
       <Form.Item
